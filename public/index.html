@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stage - TikTok Shop Suite</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg-primary: #0a0a0f;
+  --bg-secondary: #12121a;
+  --bg-card: #16161f;
+  --bg-card-hover: #1c1c28;
+  --bg-elevated: #1e1e2a;
+  --border: #2a2a3a;
+  --border-light: #333346;
+  --text-primary: #f0f0f5;
+  --text-secondary: #8888a0;
+  --text-muted: #55556a;
+  --accent: #7c3aed;
+  --accent-light: #a78bfa;
+  --accent-glow: rgba(124, 58, 237, 0.3);
+  --green: #10b981;
+  --green-bg: rgba(16, 185, 129, 0.1);
+  --red: #ef4444;
+  --red-bg: rgba(239, 68, 68, 0.1);
+  --orange: #f59e0b;
+  --orange-bg: rgba(245, 158, 11, 0.1);
+  --blue: #3b82f6;
+  --blue-bg: rgba(59, 130, 246, 0.1);
+  --pink: #ec4899;
+  --pink-bg: rgba(236, 72, 153, 0.1);
+  --tiktok: #fe2c55;
+  --sidebar-w: 260px;
+  --header-h: 64px;
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+
+body {
+  font-family: 'Inter', -apple-system, sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  overflow-x: hidden;
+  min-height: 100vh;
+}
+
+.sidebar {
+  position: fixed;
+  left: 0; top: 0;
+  width: var(--sidebar-w);
+  height: 100vh;
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  z-index: 100;
+  transition: transform .3s;
+}
+
+.sidebar-logo {
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.logo-icon {
+  width: 40px; height: 40px;
+  background: linear-gradient(135deg, var(--accent), var(--pink));
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 900;
+  color: white;
+  letter-spacing: -1px;
+}
+
+.logo-text {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  background: linear-gradient(135deg, #fff, var(--accent-light));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.sidebar-nav {
+  flex: 1;
+  padding: 16px 12px;
+  overflow-y: auto;
+}
+
+.nav-section { margin-bottom: 24px; }
+
+.nav-section-title {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 0 12px;
+  margin-bottom: 8px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all .15s;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  font-weight: 500;
+  position: relative;
+}
+
+.nav-item:hover { background: var(--bg-card); color: var(--text-primary); }
+
+.nav-item.active {
+  background: var(--accent);
+  color: white;
+  box-shadow: 0 4px 16px var(--accent-glow);
+}
+
+.nav-item .icon { font-size: 18px; width: 24px; text-align: center; flex-shrink: 0; }
+
+.nav-badge {
+  margin-left: auto;
+  background: var(--tiktok);
+  color: white;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 10px;
+  min-width: 20px;
+  text-align: center;
+}
+
+.sidebar-account { padding: 16px; border-top: 1px solid var(--border); }
+
+.account-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg-card);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background .15s;
+}
+
+.account-card:hover { background: var(--bg-card-hover); }
+
+.account-avatar {
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--tiktok), var(--orange));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: white;
+  flex-shrink: 0;
+}
+
+.account-info { flex: 1; min-width: 0; }
+.account-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.account-handle { font-size: 11px; color: var(--text-muted); }
+.account-switch { font-size: 16px; color: var(--text-muted); cursor: pointer; }
+
+.main { margin-left: var(--sidebar-w); min-height: 100vh; }
+
+.header {
+  height: var(--header-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 32px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(10,10,15,0.8);
+  backdrop-filter: blur(16px);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.header-left { display: flex; align-items: center; gap: 16px; }
+.header-title { font-size: 18px; font-weight: 700; }
+.header-breadcrumb { font-size: 12px; color: var(--text-muted); }
+.header-right { display: flex; align-items: center; gap: 12px; }
+
+.header-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 14px;
+  min-width: 220px;
+}
+
+.header-search input {
+  background: none; border: none; outline: none;
+  color: var(--text-primary); font-size: 13px; width: 100%; font-family: inherit;
+}
+
+.header-search input::placeholder { color: var(--text-muted); }
+.header-search .icon { color: var(--text-muted); font-size: 14px; }
+
+.header-btn {
+  width: 38px; height: 38px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: 16px;
+  position: relative;
+  transition: all .15s;
+}
+
+.header-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+
+.header-btn .dot {
+  position: absolute; top: 8px; right: 8px;
+  width: 7px; height: 7px;
+  background: var(--tiktok);
+  border-radius: 50%;
+  border: 2px solid var(--bg-primary);
+}
+
+.content { padding: 28px 32px; }
+
+.page { display: none; }
+.page.active { display: block; }
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.stat-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  transition: all .2s;
+  cursor: default;
+}
+
+.stat-card:hover {
+  border-color: var(--border-light);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+}
+
+.stat-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.stat-label { font-size: 12.5px; color: var(--text-secondary); font-weight: 500; }
+
+.stat-icon {
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px;
+}
+
+.stat-value { font-size: 28px; font-weight: 800; letter-spacing: -1px; margin-bottom: 8px; }
+
+.stat-change {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 12px; font-weight: 600;
+  padding: 2px 8px; border-radius: 20px;
+}
+
+.stat-change.up { color: var(--green); background: var(--green-bg); }
+.stat-change.down { color: var(--red); background: var(--red-bg); }
+
+.chart-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.card-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.card-title { font-size: 14px; font-weight: 700; }
+.card-actions { display: flex; gap: 6px; }
+
+.card-tab {
+  font-size: 12px; padding: 5px 12px; border-radius: 6px;
+  cursor: pointer; color: var(--text-muted); font-weight: 500;
+  border: 1px solid transparent; background: none;
+  font-family: inherit; transition: all .15s;
+}
+
+.card-tab.active, .card-tab:hover {
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  border-color: var(--border);
+}
+
+.card-body { padding: 20px; }
+
+.chart-placeholder {
+  height: 220px;
+  display: flex; align-items: flex-end;
+  gap: 6px; padding-top: 20px;
+}
+
+.chart-bar {
+  flex: 1;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(to top, var(--accent), var(--accent-light));
+  opacity: 0.7;
+  transition: opacity .15s, height .5s;
+  min-height: 10px;
+  cursor: pointer;
+  position: relative;
+}
+
+.chart-bar:hover { opacity: 1; }
+
+.chart-bar::after {
+  content: attr(data-label);
+  position: absolute; bottom: -22px; left: 50%;
+  transform: translateX(-50%);
+  font-size: 9px; color: var(--text-muted); white-space: nowrap;
+}
+
+.donut-container {
+  display: flex; flex-direction: column;
+  align-items: center; gap: 20px; padding: 20px 0;
+}
+
+.donut-ring {
+  width: 160px; height: 160px;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--accent) 0deg 155deg,
+    var(--pink) 155deg 240deg,
+    var(--blue) 240deg 310deg,
+    var(--orange) 310deg 360deg
+  );
+  display: flex; align-items: center; justify-content: center;
+  position: relative;
+}
+
+.donut-ring::after {
+  content: '';
+  width: 100px; height: 100px;
+  background: var(--bg-card);
+  border-radius: 50%;
+}
+
+.donut-center { position: absolute; text-align: center; z-index: 1; }
+.donut-center .value { font-size: 22px; font-weight: 800; }
+.donut-center .label { font-size: 10px; color: var(--text-muted); }
+
+.donut-legend { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+
+.legend-item {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11px; color: var(--text-secondary);
+}
+
+.legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+.table-wrap { overflow-x: auto; }
+
+table { width: 100%; border-collapse: collapse; }
+
+th {
+  font-size: 11px; font-weight: 600; color: var(--text-muted);
+  text-transform: uppercase; letter-spacing: 0.5px;
+  padding: 12px 16px; text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+td {
+  padding: 14px 16px; font-size: 13px;
+  border-bottom: 1px solid var(--border); vertical-align: middle;
+}
+
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: rgba(255,255,255,0.02); }
+
+.product-cell { display: flex; align-items: center; gap: 12px; }
+
+.product-thumb {
+  width: 40px; height: 40px;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; flex-shrink: 0;
+}
+
+.product-name { font-weight: 600; }
+.product-sku { font-size: 11px; color: var(--text-muted); }
+
+.badge {
+  display: inline-block; font-size: 11px; font-weight: 600;
+  padding: 3px 10px; border-radius: 20px;
+}
+
+.badge-green { color: var(--green); background: var(--green-bg); }
+.badge-orange { color: var(--orange); background: var(--orange-bg); }
+.badge-blue { color: var(--blue); background: var(--blue-bg); }
+.badge-red { color: var(--red); background: var(--red-bg); }
+.badge-pink { color: var(--pink); background: var(--pink-bg); }
+
+.trending-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.trending-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden; cursor: pointer;
+  transition: all .2s;
+}
+
+.trending-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 32px rgba(0,0,0,0.4);
+  border-color: var(--accent);
+}
+
+.trending-img {
+  height: 160px;
+  background: linear-gradient(135deg, var(--bg-elevated), var(--bg-card-hover));
+  display: flex; align-items: center; justify-content: center;
+  font-size: 48px; position: relative;
+}
+
+.trending-rank {
+  position: absolute; top: 10px; left: 10px;
+  background: var(--accent); color: white;
+  font-size: 11px; font-weight: 800;
+  width: 26px; height: 26px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.trending-commission {
+  position: absolute; top: 10px; right: 10px;
+  background: var(--green); color: white;
+  font-size: 11px; font-weight: 700;
+  padding: 3px 8px; border-radius: 6px;
+}
+
+.trending-info { padding: 16px; }
+
+.trending-title {
+  font-size: 14px; font-weight: 600; margin-bottom: 6px;
+  display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden;
+}
+
+.trending-meta { display: flex; gap: 16px; margin-top: 10px; }
+.trending-meta-item { font-size: 11px; color: var(--text-muted); }
+.trending-meta-item span { color: var(--text-primary); font-weight: 600; }
+
+.generator-layout {
+  display: grid;
+  grid-template-columns: 380px 1fr;
+  gap: 20px;
+}
+
+.form-group { margin-bottom: 18px; }
+
+.form-label {
+  display: block; font-size: 12px; font-weight: 600;
+  color: var(--text-secondary); margin-bottom: 6px;
+  text-transform: uppercase; letter-spacing: 0.5px;
+}
+
+.form-input, .form-select, .form-textarea {
+  width: 100%; padding: 10px 14px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary); font-size: 13px;
+  font-family: inherit; outline: none;
+  transition: border-color .15s;
+}
+
+.form-input:focus, .form-select:focus, .form-textarea:focus { border-color: var(--accent); }
+.form-textarea { min-height: 100px; resize: vertical; }
+.form-select { cursor: pointer; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: 8px; padding: 10px 20px; border-radius: var(--radius-sm);
+  font-size: 13px; font-weight: 600; font-family: inherit;
+  cursor: pointer; border: none; transition: all .15s;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), #9333ea);
+  color: white;
+  box-shadow: 0 4px 16px var(--accent-glow);
+}
+
+.btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 24px var(--accent-glow);
+}
+
+.btn-secondary {
+  background: var(--bg-elevated); color: var(--text-primary);
+  border: 1px solid var(--border);
+}
+
+.btn-secondary:hover { background: var(--bg-card-hover); }
+.btn-sm { padding: 7px 14px; font-size: 12px; }
+
+.btn-tiktok {
+  background: linear-gradient(135deg, var(--tiktok), #ff5277);
+  color: white;
+}
+
+.script-output { padding: 24px; min-height: 300px; }
+.script-block { margin-bottom: 20px; }
+
+.script-tag {
+  display: inline-block; font-size: 10px; font-weight: 700;
+  letter-spacing: 1px; text-transform: uppercase;
+  padding: 3px 10px; border-radius: 4px; margin-bottom: 8px;
+}
+
+.script-tag.hook { background: var(--pink-bg); color: var(--pink); }
+.script-tag.body { background: var(--blue-bg); color: var(--blue); }
+.script-tag.cta { background: var(--green-bg); color: var(--green); }
+
+.script-text { font-size: 14px; line-height: 1.7; color: var(--text-secondary); }
+
+.scheduler-layout {
+  display: grid;
+  grid-template-columns: 1fr 360px;
+  gap: 20px;
+}
+
+.upload-zone {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 48px; text-align: center;
+  cursor: pointer; transition: all .2s;
+}
+
+.upload-zone:hover { border-color: var(--accent); background: rgba(124, 58, 237, 0.05); }
+.upload-icon { font-size: 48px; margin-bottom: 12px; }
+.upload-title { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+.upload-sub { font-size: 12px; color: var(--text-muted); }
+
+.schedule-calendar {
+  background: var(--bg-elevated);
+  border-radius: var(--radius-sm);
+  padding: 16px; margin-top: 12px;
+}
+
+.cal-header {
+  display: flex; align-items: center;
+  justify-content: space-between; margin-bottom: 14px;
+}
+
+.cal-month { font-size: 14px; font-weight: 600; }
+.cal-nav { display: flex; gap: 4px; }
+
+.cal-nav button {
+  width: 28px; height: 28px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 6px; border: 1px solid var(--border);
+  background: none; color: var(--text-secondary); cursor: pointer; font-size: 12px;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px; text-align: center;
+}
+
+.cal-day-name { font-size: 10px; color: var(--text-muted); font-weight: 600; padding: 4px; }
+
+.cal-day {
+  font-size: 12px; padding: 6px; border-radius: 6px;
+  cursor: pointer; transition: all .1s; color: var(--text-secondary);
+}
+
+.cal-day:hover { background: var(--bg-card); }
+.cal-day.today { background: var(--accent); color: white; font-weight: 700; }
+.cal-day.has-post { position: relative; }
+
+.cal-day.has-post::after {
+  content: ''; position: absolute;
+  bottom: 2px; left: 50%; transform: translateX(-50%);
+  width: 4px; height: 4px;
+  background: var(--tiktok); border-radius: 50%;
+}
+
+.showcase-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.showcase-item {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden; cursor: pointer;
+  transition: all .2s;
+}
+
+.showcase-item:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+}
+
+.showcase-img {
+  height: 120px;
+  background: linear-gradient(135deg, var(--bg-elevated), var(--bg-card-hover));
+  display: flex; align-items: center; justify-content: center;
+  font-size: 36px;
+}
+
+.showcase-details { padding: 14px; }
+
+.showcase-name {
+  font-size: 13px; font-weight: 600; margin-bottom: 4px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.showcase-price { font-size: 15px; font-weight: 800; color: var(--tiktok); }
+.showcase-commission { font-size: 11px; color: var(--green); font-weight: 600; }
+
+.tabs {
+  display: flex; gap: 4px; margin-bottom: 24px;
+  background: var(--bg-secondary);
+  border-radius: var(--radius-sm);
+  padding: 4px; width: fit-content;
+  border: 1px solid var(--border);
+}
+
+.tab {
+  padding: 8px 18px; border-radius: 6px;
+  font-size: 13px; font-weight: 500;
+  cursor: pointer; color: var(--text-muted);
+  transition: all .15s; border: none;
+  background: none; font-family: inherit;
+}
+
+.tab.active { background: var(--bg-card); color: var(--text-primary); font-weight: 600; }
+.tab:hover:not(.active) { color: var(--text-secondary); }
+
+.notif-list { max-width: 700px; }
+
+.notif-item {
+  display: flex; gap: 14px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer; transition: background .1s;
+}
+
+.notif-item:hover { background: rgba(255,255,255,0.02); }
+.notif-item.unread { background: rgba(124, 58, 237, 0.04); }
+
+.notif-icon {
+  width: 40px; height: 40px;
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; flex-shrink: 0;
+}
+
+.notif-content { flex: 1; }
+.notif-text { font-size: 13px; line-height: 1.5; margin-bottom: 4px; }
+.notif-text strong { font-weight: 600; color: var(--text-primary); }
+.notif-time { font-size: 11px; color: var(--text-muted); }
+
+.editor-layout {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 20px;
+}
+
+.editor-preview {
+  aspect-ratio: 9/16; max-height: 500px;
+  background: #000; border-radius: var(--radius);
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto; position: relative; overflow: hidden;
+}
+
+.editor-preview .play-btn {
+  width: 60px; height: 60px;
+  background: rgba(255,255,255,0.15);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; backdrop-filter: blur(8px); cursor: pointer;
+}
+
+.timeline {
+  background: var(--bg-elevated);
+  border-radius: var(--radius-sm);
+  padding: 16px; margin-top: 16px;
+}
+
+.timeline-track {
+  height: 48px;
+  background: var(--bg-card);
+  border-radius: 6px; margin-bottom: 8px;
+  display: flex; align-items: center;
+  padding: 0 8px; position: relative; overflow: hidden;
+}
+
+.timeline-clip {
+  height: 32px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-light));
+  border-radius: 4px; position: relative; cursor: pointer;
+}
+
+.timeline-controls {
+  display: flex; align-items: center; gap: 12px; margin-top: 8px;
+}
+
+.timeline-controls button {
+  background: none; border: none;
+  color: var(--text-secondary); font-size: 16px;
+  cursor: pointer; padding: 4px;
+}
+
+.timeline-controls button:hover { color: var(--text-primary); }
+.timeline-time { font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+.connect-container { max-width: 480px; margin: 60px auto; text-align: center; }
+
+.connect-logo {
+  width: 80px; height: 80px;
+  background: linear-gradient(135deg, var(--accent), var(--pink));
+  border-radius: 20px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 36px; margin: 0 auto 24px; color: white;
+}
+
+.connect-title { font-size: 24px; font-weight: 800; margin-bottom: 8px; }
+.connect-desc { font-size: 14px; color: var(--text-secondary); margin-bottom: 32px; line-height: 1.6; }
+
+.qr-box {
+  width: 220px; height: 220px;
+  background: white; border-radius: 16px;
+  margin: 0 auto 24px;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+}
+
+.qr-placeholder {
+  width: 100%; height: 100%;
+  display: grid;
+  grid-template-columns: repeat(11, 1fr);
+  grid-template-rows: repeat(11, 1fr);
+  gap: 2px;
+}
+
+.qr-cell { border-radius: 2px; }
+.qr-cell.on { background: #111; }
+.qr-cell.off { background: #fff; }
+
+.connect-steps { text-align: left; margin-top: 32px; }
+
+.connect-step { display: flex; gap: 14px; margin-bottom: 16px; align-items: flex-start; }
+
+.step-num {
+  width: 28px; height: 28px;
+  background: var(--accent); color: white;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; flex-shrink: 0;
+}
+
+.step-text { font-size: 13px; color: var(--text-secondary); line-height: 1.5; padding-top: 4px; }
+
+.shoppable-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+
+.shoppable-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  display: flex; gap: 16px; padding: 16px;
+  transition: all .2s; cursor: pointer;
+}
+
+.shoppable-card:hover { border-color: var(--accent); }
+
+.shoppable-thumb {
+  width: 80px; height: 110px;
+  background: #000; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 28px; flex-shrink: 0;
+}
+
+.shoppable-info { flex: 1; }
+.shoppable-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.shoppable-status { font-size: 12px; margin-bottom: 8px; }
+.shoppable-stats { display: flex; gap: 16px; font-size: 11px; color: var(--text-muted); }
+.shoppable-stats span { color: var(--text-primary); font-weight: 600; }
+
+.link-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.link-url {
+  flex: 1;
+  font-family: 'SF Mono', monospace;
+  font-size: 12px; color: var(--text-secondary);
+  background: var(--bg-elevated);
+  padding: 8px 12px; border-radius: 6px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.link-copy {
+  padding: 7px 14px; font-size: 11px; font-weight: 600;
+  background: var(--accent); color: white;
+  border: none; border-radius: 6px; cursor: pointer; font-family: inherit;
+}
+
+.gmv-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px; margin-bottom: 24px;
+}
+
+.gmv-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px; text-align: center;
+}
+
+.gmv-card .value { font-size: 32px; font-weight: 800; margin-bottom: 4px; }
+.gmv-card .label { font-size: 12px; color: var(--text-muted); }
+.gmv-card .sub { font-size: 11px; margin-top: 6px; }
+
+@media (max-width: 1200px) {
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .chart-row { grid-template-columns: 1fr; }
+  .trending-grid { grid-template-columns: repeat(2, 1fr); }
+  .generator-layout { grid-template-columns: 1fr; }
+  .scheduler-layout { grid-template-columns: 1fr; }
+  .showcase-grid { grid-template-columns: repeat(3, 1fr); }
+  .shoppable-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 768px) {
+  .sidebar { transform: translateX(-100%); }
+  .sidebar.open { transform: translateX(0); }
+  .main { margin-left: 0; }
+  .stats-grid { grid-template-columns: 1fr; }
+  .trending-grid { grid-template-columns: 1fr; }
+  .showcase-grid { grid-template-columns: repeat(2, 1fr); }
+  .editor-layout { grid-template-columns: 1fr; }
+  .content { padding: 20px 16px; }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.page.active > * { animation: fadeIn .3s ease forwards; }
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border-light); }
+.login-screen{position:fixed;top:0;left:0;width:100%;height:100%;background:var(--bg-primary);display:flex;align-items:center;justify-content:center;z-index:1000;}
+.login-box{background:var(--bg-card);border:1px solid var(--border);border-radius:16px;padding:48px 40px;width:360px;text-align:center;}
+.login-logo{width:56px;height:56px;border-radius:14px;background:var(--accent);color:#fff;font-size:24px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;}
+.login-title{font-size:24px;font-weight:700;color:var(--text-primary);margin-bottom:4px;}
+.login-subtitle{font-size:13px;color:var(--text-muted);margin-bottom:32px;}
+.login-input{width:100%;padding:12px 16px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:10px;color:var(--text-primary);font-size:14px;margin-bottom:12px;outline:none;box-sizing:border-box;font-family:inherit;}
+.login-input:focus{border-color:var(--accent);}
+.login-btn{width:100%;padding:12px;background:var(--accent);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;margin-top:8px;font-family:inherit;}
+.login-btn:hover{opacity:.9;}
+.login-error{background:rgba(239,68,68,.1);color:#ef4444;padding:10px;border-radius:8px;font-size:12px;margin-bottom:12px;}
+.login-footer{margin-top:24px;font-size:11px;color:var(--text-muted);}
+</style>
+</head>
+<body>
+
+<div id="loginScreen" class="login-screen">
+  <div class="login-box">
+    <div class="login-logo">S</div>
+    <div class="login-title">Stage</div>
+    <div class="login-subtitle">TikTok Shop Suite</div>
+    <div id="loginError" class="login-error" style="display:none;"></div>
+    <input type="text" id="loginUser" class="login-input" placeholder="Usuario" onkeydown="if(event.key==='Enter')document.getElementById('loginPass').focus()">
+    <input type="password" id="loginPass" class="login-input" placeholder="Senha" onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="login-btn" onclick="doLogin()">Entrar</button>
+    <div class="login-footer">Acesso restrito a assinantes</div>
+  </div>
+</div>
+
+<div id="appWrapper" style="display:none;">
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">S</div>
+    <div class="logo-text">Stage</div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section">
+      <div class="nav-section-title">Principal</div>
+      <div class="nav-item active" data-page="dashboard"><span class="icon">&#9632;</span> Dashboard</div>
+      <div class="nav-item" data-page="gmvmax"><span class="icon">&#9650;</span> GMV Max</div>
+      <div class="nav-item" data-page="trending"><span class="icon">&#9733;</span> Trending</div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-section-title">Conteudo</div>
+      <div class="nav-item" data-page="scripts"><span class="icon">&#9998;</span> Script Generator</div>
+      <div class="nav-item" data-page="editor"><span class="icon">&#9654;</span> Video Editor</div>
+      <div class="nav-item" data-page="schedule"><span class="icon">&#128197;</span> Post & Schedule</div>
+      <div class="nav-item" data-page="shoppable"><span class="icon">&#128249;</span> Shoppable Videos</div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-section-title">Loja</div>
+      <div class="nav-item" data-page="mytiktok"><span class="icon">&#127979;</span> Minha Vitrine</div>
+      <div class="nav-item" data-page="links"><span class="icon">&#128279;</span> Links de Afiliado</div>
+      <div class="nav-item" data-page="collabs"><span class="icon">&#129309;</span> Colaboracoes</div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-section-title">Sistema</div>
+      <div class="nav-item" data-page="notifications"><span class="icon">&#128276;</span> Notificacoes <span class="nav-badge">5</span></div>
+      <div class="nav-item" data-page="connect"><span class="icon">&#128268;</span> Conectar Conta</div>
+    </div>
+  </nav>
+  <div class="sidebar-account">
+    <div class="account-card">
+      <div class="account-avatar">K</div>
+      <div class="account-info">
+        <div class="account-name">ofamosoarabe</div>
+        <div class="account-handle">@ofamosoarabe</div>
+      </div>
+      <span class="account-switch" title="Trocar conta">&#8645;</span>
+    </div>
+  </div>
+</aside>
+
+<div class="main">
+  <header class="header">
+    <div class="header-left">
+      <div class="header-title" id="pageTitle">Dashboard</div>
+      <div class="header-breadcrumb">Hoje, 2 Dez 2026</div>
+    </div>
+    <div class="header-right">
+      <div class="header-search"><span class="icon">&#128269;</span><input type="text" placeholder="Buscar produto, video..."></div>
+      <div class="header-btn" onclick="navigateTo('notifications')">&#128276;<span class="dot"></span></div>
+      <div class="header-btn">&#9881;</div>
+    </div>
+  </header>
+
+  <div class="content">
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-header"><span class="stat-label">Vendas Hoje</span><div class="stat-icon" style="background:var(--green-bg);color:var(--green);">R$</div></div>
+          <div class="stat-value">R$ 4.280</div>
+          <span class="stat-change up">&#9650; 23% vs ontem</span>
+        </div>
+        <div class="stat-card">
+          <div class="stat-header"><span class="stat-label">Comissao</span><div class="stat-icon" style="background:var(--accent-glow);color:var(--accent-light);">%</div></div>
+          <div class="stat-value">R$ 856</div>
+          <span class="stat-change up">&#9650; 18% vs ontem</span>
+        </div>
+        <div class="stat-card">
+          <div class="stat-header"><span class="stat-label">Pedidos</span><div class="stat-icon" style="background:var(--blue-bg);color:var(--blue);">#</div></div>
+          <div class="stat-value">47</div>
+          <span class="stat-change up">&#9650; 12% vs ontem</span>
+        </div>
+        <div class="stat-card">
+          <div class="stat-header"><span class="stat-label">Ticket Medio</span><div class="stat-icon" style="background:var(--orange-bg);color:var(--orange);">&#8776;</div></div>
+          <div class="stat-value">R$ 91</div>
+          <span class="stat-change down">&#9660; 3% vs ontem</span>
+        </div>
+      </div>
+      <div class="chart-row">
+        <div class="card">
+          <div class="card-header"><span class="card-title">Vendas dos Ultimos 14 Dias</span><div class="card-actions"><button class="card-tab active">GMV</button><button class="card-tab">Comissao</button><button class="card-tab">Pedidos</button></div></div>
+          <div class="card-body"><div class="chart-placeholder" id="salesChart"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Origem das Vendas</span></div>
+          <div class="card-body">
+            <div class="donut-container">
+              <div class="donut-ring"><div class="donut-center"><div class="value">47</div><div class="label">pedidos</div></div></div>
+              <div class="donut-legend">
+                <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div> Live (43%)</div>
+                <div class="legend-item"><div class="legend-dot" style="background:var(--pink)"></div> Video (24%)</div>
+                <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div> Vitrine (19%)</div>
+                <div class="legend-item"><div class="legend-dot" style="background:var(--orange)"></div> Link (14%)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">Ultimos Pedidos</span><button class="btn btn-secondary btn-sm">Ver Todos</button></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Produto</th><th>Valor</th><th>Comissao</th><th>Origem</th><th>Status</th><th>Data</th></tr></thead>
+            <tbody>
+              <tr><td><div class="product-cell"><div class="product-thumb">&#127968;</div><div><div class="product-name">Piso Vinilico Click</div><div class="product-sku">SKU: PVC-2847</div></div></div></td><td style="font-weight:600;">R$ 189,90</td><td style="color:var(--green);font-weight:600;">R$ 37,98</td><td><span class="badge badge-pink">Live</span></td><td><span class="badge badge-green">Confirmado</span></td><td style="color:var(--text-muted);font-size:12px;">02/12 14:32</td></tr>
+              <tr><td><div class="product-cell"><div class="product-thumb">&#128161;</div><div><div class="product-name">Luminaria LED Smart</div><div class="product-sku">SKU: LED-0193</div></div></div></td><td style="font-weight:600;">R$ 79,90</td><td style="color:var(--green);font-weight:600;">R$ 15,98</td><td><span class="badge badge-blue">Video</span></td><td><span class="badge badge-green">Confirmado</span></td><td style="color:var(--text-muted);font-size:12px;">02/12 13:58</td></tr>
+              <tr><td><div class="product-cell"><div class="product-thumb">&#127912;</div><div><div class="product-name">Kit Decoracao Sala</div><div class="product-sku">SKU: DEC-4421</div></div></div></td><td style="font-weight:600;">R$ 249,00</td><td style="color:var(--green);font-weight:600;">R$ 49,80</td><td><span class="badge badge-pink">Live</span></td><td><span class="badge badge-orange">Pendente</span></td><td style="color:var(--text-muted);font-size:12px;">02/12 13:15</td></tr>
+              <tr><td><div class="product-cell"><div class="product-thumb">&#128722;</div><div><div class="product-name">Organizador Multiuso</div><div class="product-sku">SKU: ORG-7718</div></div></div></td><td style="font-weight:600;">R$ 44,90</td><td style="color:var(--green);font-weight:600;">R$ 8,98</td><td><span class="badge badge-green">Vitrine</span></td><td><span class="badge badge-green">Confirmado</span></td><td style="color:var(--text-muted);font-size:12px;">02/12 12:40</td></tr>
+              <tr><td><div class="product-cell"><div class="product-thumb">&#128391;</div><div><div class="product-name">Papel de Parede 3D</div><div class="product-sku">SKU: PPD-5520</div></div></div></td><td style="font-weight:600;">R$ 129,90</td><td style="color:var(--green);font-weight:600;">R$ 25,98</td><td><span class="badge badge-orange">Link</span></td><td><span class="badge badge-green">Confirmado</span></td><td style="color:var(--text-muted);font-size:12px;">02/12 11:52</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- GMV MAX -->
+    <div class="page" id="page-gmvmax">
+      <div class="gmv-metrics">
+        <div class="gmv-card"><div class="value" style="color:var(--green);">R$ 12.480</div><div class="label">GMV Total (7d)</div><div class="sub" style="color:var(--green);">&#9650; 34% vs semana anterior</div></div>
+        <div class="gmv-card"><div class="value" style="color:var(--accent-light);">3.2x</div><div class="label">ROAS Medio</div><div class="sub" style="color:var(--green);">&#9650; 0.4 vs semana anterior</div></div>
+        <div class="gmv-card"><div class="value" style="color:var(--orange);">R$ 3.900</div><div class="label">Investido (7d)</div><div class="sub" style="color:var(--text-muted);">Budget diario: R$ 557</div></div>
+      </div>
+      <div class="chart-row">
+        <div class="card">
+          <div class="card-header"><span class="card-title">GMV Max Performance</span><div class="card-actions"><button class="card-tab active">7 dias</button><button class="card-tab">14 dias</button><button class="card-tab">30 dias</button></div></div>
+          <div class="card-body"><div class="chart-placeholder" id="gmvChart"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Top Videos por GMV</span></div>
+          <div class="card-body" style="padding:0;">
+            <table>
+              <thead><tr><th>Video</th><th>GMV</th><th>ROAS</th></tr></thead>
+              <tbody>
+                <tr><td style="font-weight:600;">Review Piso Vinilico</td><td>R$ 3.280</td><td><span class="badge badge-green">4.1x</span></td></tr>
+                <tr><td style="font-weight:600;">Tour Decoracao</td><td>R$ 2.740</td><td><span class="badge badge-green">3.8x</span></td></tr>
+                <tr><td style="font-weight:600;">Antes e Depois Sala</td><td>R$ 2.190</td><td><span class="badge badge-green">3.2x</span></td></tr>
+                <tr><td style="font-weight:600;">Luminaria Unboxing</td><td>R$ 1.850</td><td><span class="badge badge-orange">2.6x</span></td></tr>
+                <tr><td style="font-weight:600;">DIY Parede</td><td>R$ 1.420</td><td><span class="badge badge-orange">2.1x</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TRENDING -->
+    <div class="page" id="page-trending">
+      <div class="tabs"><button class="tab active">Produtos em Alta</button><button class="tab">Top Lives</button><button class="tab">Top Creators</button></div>
+      <div class="trending-grid">
+        <div class="trending-card"><div class="trending-img">&#128161;<div class="trending-rank">#1</div><div class="trending-commission">20%</div></div><div class="trending-info"><div class="trending-title">Luminaria LED Inteligente WiFi RGB</div><div class="trending-meta"><div class="trending-meta-item">GMV <span>R$ 84k</span></div><div class="trending-meta-item">Vendas <span>2.1k</span></div><div class="trending-meta-item">Videos <span>340</span></div></div></div></div>
+        <div class="trending-card"><div class="trending-img">&#127968;<div class="trending-rank">#2</div><div class="trending-commission">18%</div></div><div class="trending-info"><div class="trending-title">Piso Vinilico Autoadesivo Premium</div><div class="trending-meta"><div class="trending-meta-item">GMV <span>R$ 72k</span></div><div class="trending-meta-item">Vendas <span>1.8k</span></div><div class="trending-meta-item">Videos <span>285</span></div></div></div></div>
+        <div class="trending-card"><div class="trending-img">&#127912;<div class="trending-rank">#3</div><div class="trending-commission">22%</div></div><div class="trending-info"><div class="trending-title">Kit Organizadores para Casa</div><div class="trending-meta"><div class="trending-meta-item">GMV <span>R$ 58k</span></div><div class="trending-meta-item">Vendas <span>3.2k</span></div><div class="trending-meta-item">Videos <span>510</span></div></div></div></div>
+        <div class="trending-card"><div class="trending-img">&#128391;<div class="trending-rank">#4</div><div class="trending-commission">15%</div></div><div class="trending-info"><div class="trending-title">Papel de Parede 3D Autocolante</div><div class="trending-meta"><div class="trending-meta-item">GMV <span>R$ 45k</span></div><div class="trending-meta-item">Vendas <span>1.4k</span></div><div class="trending-meta-item">Videos <span>190</span></div></div></div></div>
+        <div class="trending-card"><div class="trending-img">&#128167;<div class="trending-rank">#5</div><div class="trending-commission">25%</div></div><div class="trending-info"><div class="trending-title">Difusor Aromatico Eletrico</div><div class="trending-meta"><div class="trending-meta-item">GMV <span>R$ 38k</span></div><div class="trending-meta-item">Vendas <span>2.8k</span></div><div class="trending-meta-item">Videos <span>420</span></div></div></div></div>
+        <div class="trending-card"><div class="trending-img">&#128218;<div class="trending-rank">#6</div><div class="trending-commission">19%</div></div><div class="trending-info"><div class="trending-title">Prateleira Flutuante Invisivel</div><div class="trending-meta"><div class="trending-meta-item">GMV <span>R$ 31k</span></div><div class="trending-meta-item">Vendas <span>980</span></div><div class="trending-meta-item">Videos <span>145</span></div></div></div></div>
+      </div>
+    </div>
+
+    <!-- SCRIPT GENERATOR -->
+    <div class="page" id="page-scripts">
+      <div class="generator-layout">
+        <div class="card">
+          <div class="card-header"><span class="card-title">Gerar Roteiro</span></div>
+          <div class="card-body">
+            <div class="form-group"><label class="form-label">Produto</label><input class="form-input" placeholder="Ex: Piso Vinilico Click Premium" value="Luminaria LED Inteligente WiFi"></div>
+            <div class="form-group"><label class="form-label">Formato</label><select class="form-select"><option>Review / Demonstracao</option><option>Unboxing</option><option>Antes e Depois</option><option>Comparacao</option><option>Storytelling</option><option>POV / Trend</option></select></div>
+            <div class="form-group"><label class="form-label">Tom</label><select class="form-select"><option>Natural / Conversacional</option><option>Entusiasmado</option><option>Informativo</option><option>Urgencia</option></select></div>
+            <div class="form-group"><label class="form-label">Duracao alvo</label><select class="form-select"><option>15-30 segundos</option><option selected>30-60 segundos</option><option>1-3 minutos</option></select></div>
+            <div class="form-group"><label class="form-label">Contexto extra (opcional)</label><textarea class="form-textarea" placeholder="Ex: Foco no custo-beneficio, publico feminino 25-40..."></textarea></div>
+            <button class="btn btn-primary" style="width:100%;" onclick="generateScript()">&#9889; Gerar Roteiro</button>
+          </div>
+        </div>
+        <div class="card" id="scriptOutput">
+          <div class="card-header"><span class="card-title">Roteiro Gerado</span><div class="card-actions"><button class="btn btn-secondary btn-sm">&#128203; Copiar</button><button class="btn btn-tiktok btn-sm">&#128228; Postar</button></div></div>
+          <div class="script-output">
+            <div class="script-block"><div class="script-tag hook">Hook (0-3s)</div><div class="script-text">"Voce ainda ta usando luminaria comum em 2026? Olha o que essa aqui faz..."</div></div>
+            <div class="script-block"><div class="script-tag body">Corpo (3-40s)</div><div class="script-text">[Mostra a luminaria acendendo pelo celular]<br><br>"Ela conecta no WiFi da tua casa, tu controla pelo app, muda cor, intensidade, programa horario... e o melhor: custou menos de 80 reais."<br><br>[Mostra trocando as cores]<br><br>"Pra quarto fica absurdo, pra sala tambem. Funciona com Alexa, Google Home..."</div></div>
+            <div class="script-block"><div class="script-tag cta">CTA (40-50s)</div><div class="script-text">"Ta no carrinho laranja aqui embaixo."<br><br>[Seta apontando pro canto inferior esquerdo]</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIDEO EDITOR -->
+    <div class="page" id="page-editor">
+      <div class="editor-layout">
+        <div>
+          <div class="card" style="overflow:visible;">
+            <div class="card-header"><span class="card-title">Editor de Video</span><div class="card-actions"><button class="btn btn-secondary btn-sm">Importar</button><button class="btn btn-primary btn-sm">Exportar</button></div></div>
+            <div class="card-body" style="display:flex;justify-content:center;"><div class="editor-preview"><div class="play-btn">&#9654;</div></div></div>
+            <div class="timeline">
+              <div class="timeline-track"><div class="timeline-clip" style="width:65%;margin-left:5%;"></div></div>
+              <div class="timeline-track" style="height:32px;"><div class="timeline-clip" style="width:40%;margin-left:15%;background:linear-gradient(90deg, var(--pink), var(--orange));height:20px;"></div></div>
+              <div class="timeline-controls"><button>&#9198;</button><button style="font-size:20px;">&#9654;</button><button>&#9197;</button><span class="timeline-time">00:00 / 00:47</span><span style="margin-left:auto;font-size:11px;color:var(--text-muted);">&#128263; Audio &nbsp; &#128396; Texto &nbsp; &#127912; Filtro &nbsp; &#9986; Cortar</span></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header"><span class="card-title">Ferramentas</span></div>
+            <div class="card-body" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <button class="btn btn-secondary btn-sm">&#9986; Cortar</button><button class="btn btn-secondary btn-sm">&#128396; Texto</button>
+              <button class="btn btn-secondary btn-sm">&#127912; Filtros</button><button class="btn btn-secondary btn-sm">&#127925; Audio</button>
+              <button class="btn btn-secondary btn-sm">&#128260; Velocidade</button><button class="btn btn-secondary btn-sm">&#128256; Transicao</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><span class="card-title">Vincular Produto</span></div>
+            <div class="card-body">
+              <input class="form-input" placeholder="Buscar produto..." style="margin-bottom:12px;">
+              <div style="display:flex;align-items:center;gap:10px;padding:10px;background:var(--bg-elevated);border-radius:8px;">
+                <span style="font-size:24px;">&#128161;</span>
+                <div><div style="font-size:13px;font-weight:600;">Luminaria LED WiFi</div><div style="font-size:11px;color:var(--green);">20% comissao</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- POST & SCHEDULE -->
+    <div class="page" id="page-schedule">
+      <div class="scheduler-layout">
+        <div class="card">
+          <div class="card-header"><span class="card-title">Novo Post</span></div>
+          <div class="card-body">
+            <div class="upload-zone"><div class="upload-icon">&#128228;</div><div class="upload-title">Arraste o video ou clique para upload</div><div class="upload-sub">MP4, WebM, MOV. Maximo 4GB.</div></div>
+            <div style="margin-top:20px;">
+              <div class="form-group"><label class="form-label">Legenda</label><textarea class="form-textarea" placeholder="Escreva a legenda do video..." rows="3"></textarea></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                <div class="form-group"><label class="form-label">Privacidade</label><select class="form-select"><option>Publico</option><option>Amigos</option><option>Privado</option></select></div>
+                <div class="form-group"><label class="form-label">Produto vinculado</label><select class="form-select"><option>Nenhum</option><option>Luminaria LED WiFi</option><option>Piso Vinilico Click</option></select></div>
+              </div>
+              <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;">
+                <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);cursor:pointer;"><input type="checkbox"> Permitir comentarios</label>
+                <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);cursor:pointer;"><input type="checkbox"> Permitir dueto</label>
+                <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);cursor:pointer;"><input type="checkbox"> Conteudo comercial</label>
+              </div>
+              <div style="display:flex;gap:12px;"><button class="btn btn-primary" style="flex:1;">&#128228; Publicar Agora</button><button class="btn btn-secondary" style="flex:1;">&#128197; Agendar</button></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header"><span class="card-title">Calendario</span></div>
+            <div class="card-body">
+              <div class="schedule-calendar">
+                <div class="cal-header"><span class="cal-month">Dezembro 2026</span><div class="cal-nav"><button>&#9664;</button><button>&#9654;</button></div></div>
+                <div class="cal-grid">
+                  <div class="cal-day-name">D</div><div class="cal-day-name">S</div><div class="cal-day-name">T</div><div class="cal-day-name">Q</div><div class="cal-day-name">Q</div><div class="cal-day-name">S</div><div class="cal-day-name">S</div>
+                  <div class="cal-day"></div><div class="cal-day"></div><div class="cal-day has-post">1</div><div class="cal-day today">2</div><div class="cal-day has-post">3</div><div class="cal-day">4</div><div class="cal-day has-post">5</div>
+                  <div class="cal-day">6</div><div class="cal-day has-post">7</div><div class="cal-day">8</div><div class="cal-day has-post">9</div><div class="cal-day has-post">10</div><div class="cal-day">11</div><div class="cal-day">12</div>
+                  <div class="cal-day">13</div><div class="cal-day">14</div><div class="cal-day has-post">15</div><div class="cal-day">16</div><div class="cal-day">17</div><div class="cal-day">18</div><div class="cal-day">19</div>
+                  <div class="cal-day">20</div><div class="cal-day">21</div><div class="cal-day">22</div><div class="cal-day">23</div><div class="cal-day">24</div><div class="cal-day">25</div><div class="cal-day">26</div>
+                  <div class="cal-day">27</div><div class="cal-day">28</div><div class="cal-day">29</div><div class="cal-day">30</div><div class="cal-day">31</div><div class="cal-day"></div><div class="cal-day"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><span class="card-title">Agendados</span></div>
+            <div class="card-body" style="padding:0;">
+              <div style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;"><span style="font-size:20px;">&#127968;</span><div style="flex:1;"><div style="font-size:13px;font-weight:600;">Review Piso Click</div><div style="font-size:11px;color:var(--text-muted);">03/12 as 10:00</div></div><span class="badge badge-blue">Agendado</span></div>
+              <div style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;"><span style="font-size:20px;">&#128161;</span><div style="flex:1;"><div style="font-size:13px;font-weight:600;">Luminaria 3 Cores</div><div style="font-size:11px;color:var(--text-muted);">05/12 as 19:30</div></div><span class="badge badge-blue">Agendado</span></div>
+              <div style="padding:12px 16px;display:flex;align-items:center;gap:10px;"><span style="font-size:20px;">&#127912;</span><div style="flex:1;"><div style="font-size:13px;font-weight:600;">Kit Decoracao</div><div style="font-size:11px;color:var(--text-muted);">07/12 as 15:00</div></div><span class="badge badge-blue">Agendado</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MY TIKTOK / VITRINE -->
+    <div class="page" id="page-mytiktok">
+      <div class="tabs"><button class="tab active">Vitrine</button><button class="tab">Meus Videos</button><button class="tab">Convites</button></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+        <div style="font-size:13px;color:var(--text-secondary);">12 produtos na vitrine</div>
+        <div style="display:flex;gap:8px;"><button class="btn btn-primary btn-sm">+ Adicionar Produto</button><button class="btn btn-secondary btn-sm">Reordenar</button></div>
+      </div>
+      <div class="showcase-grid">
+        <div class="showcase-item"><div class="showcase-img">&#128161;</div><div class="showcase-details"><div class="showcase-name">Luminaria LED WiFi RGB</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;"><span class="showcase-price">R$ 79,90</span><span class="showcase-commission">20%</span></div></div></div>
+        <div class="showcase-item"><div class="showcase-img">&#127968;</div><div class="showcase-details"><div class="showcase-name">Piso Vinilico Click Premium</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;"><span class="showcase-price">R$ 189,90</span><span class="showcase-commission">18%</span></div></div></div>
+        <div class="showcase-item"><div class="showcase-img">&#127912;</div><div class="showcase-details"><div class="showcase-name">Kit Organizadores Casa</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;"><span class="showcase-price">R$ 44,90</span><span class="showcase-commission">22%</span></div></div></div>
+        <div class="showcase-item"><div class="showcase-img">&#128391;</div><div class="showcase-details"><div class="showcase-name">Papel de Parede 3D</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;"><span class="showcase-price">R$ 129,90</span><span class="showcase-commission">15%</span></div></div></div>
+        <div class="showcase-item"><div class="showcase-img">&#128167;</div><div class="showcase-details"><div class="showcase-name">Difusor Aromatico Eletrico</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;"><span class="showcase-price">R$ 59,90</span><span class="showcase-commission">25%</span></div></div></div>
+        <div class="showcase-item"><div class="showcase-img">&#128218;</div><div class="showcase-details"><div class="showcase-name">Prateleira Flutuante</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;"><span class="showcase-price">R$ 34,90</span><span class="showcase-commission">19%</span></div></div></div>
+        <div class="showcase-item"><div class="showcase-img">&#128745;</div><div class="showcase-details"><div class="showcase-name">Tapete Antiderrapante</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;"><span class="showcase-price">R$ 69,90</span><span class="showcase-commission">17%</span></div></div></div>
+        <div class="showcase-item"><div class="showcase-img">&#127774;</div><div class="showcase-details"><div class="showcase-name">Cortina Blackout Termica</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;"><span class="showcase-price">R$ 99,90</span><span class="showcase-commission">16%</span></div></div></div>
+      </div>
+    </div>
+
+    <!-- LINKS DE AFILIADO -->
+    <div class="page" id="page-links">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;"><div style="font-size:13px;color:var(--text-secondary);">Links gerados recentemente</div><button class="btn btn-primary btn-sm">+ Gerar Novo Link</button></div>
+      <div class="card"><div style="padding:0;">
+        <div class="link-row"><span style="font-size:20px;">&#128161;</span><div style="flex:0 0 180px;"><div style="font-size:13px;font-weight:600;">Luminaria LED WiFi</div><div style="font-size:11px;color:var(--text-muted);">Criado em 01/12</div></div><div class="link-url">https://vt.tiktok.com/ZS2gKxM9d/</div><div style="font-size:12px;color:var(--text-muted);min-width:80px;">142 cliques</div><button class="link-copy">Copiar</button></div>
+        <div class="link-row"><span style="font-size:20px;">&#127968;</span><div style="flex:0 0 180px;"><div style="font-size:13px;font-weight:600;">Piso Vinilico Click</div><div style="font-size:11px;color:var(--text-muted);">Criado em 29/11</div></div><div class="link-url">https://vt.tiktok.com/ZS2hJr7Kb/</div><div style="font-size:12px;color:var(--text-muted);min-width:80px;">318 cliques</div><button class="link-copy">Copiar</button></div>
+        <div class="link-row"><span style="font-size:20px;">&#127912;</span><div style="flex:0 0 180px;"><div style="font-size:13px;font-weight:600;">Kit Organizadores</div><div style="font-size:11px;color:var(--text-muted);">Criado em 27/11</div></div><div class="link-url">https://vt.tiktok.com/ZS2nPwQ4e/</div><div style="font-size:12px;color:var(--text-muted);min-width:80px;">89 cliques</div><button class="link-copy">Copiar</button></div>
+        <div class="link-row"><span style="font-size:20px;">&#128391;</span><div style="flex:0 0 180px;"><div style="font-size:13px;font-weight:600;">Papel Parede 3D</div><div style="font-size:11px;color:var(--text-muted);">Criado em 25/11</div></div><div class="link-url">https://vt.tiktok.com/ZS2kRtY8m/</div><div style="font-size:12px;color:var(--text-muted);min-width:80px;">205 cliques</div><button class="link-copy">Copiar</button></div>
+      </div></div>
+    </div>
+
+    <!-- COLABORACOES -->
+    <div class="page" id="page-collabs">
+      <div class="tabs"><button class="tab active">Colaboracao Aberta</button><button class="tab">Convites Diretos</button><button class="tab">Amostras</button></div>
+      <div class="card"><div class="table-wrap"><table>
+        <thead><tr><th>Seller</th><th>Produto</th><th>Comissao</th><th>Tipo</th><th>Status</th><th>Acao</th></tr></thead>
+        <tbody>
+          <tr><td style="font-weight:600;">HomeDecor BR</td><td>Kit Vasos Decorativos</td><td style="color:var(--green);font-weight:600;">25%</td><td><span class="badge badge-blue">Aberta</span></td><td><span class="badge badge-green">Ativa</span></td><td><button class="btn btn-secondary btn-sm">Ver</button></td></tr>
+          <tr><td style="font-weight:600;">LuzMania</td><td>Fita LED 5m RGB</td><td style="color:var(--green);font-weight:600;">22%</td><td><span class="badge badge-pink">Convite</span></td><td><span class="badge badge-orange">Pendente</span></td><td><button class="btn btn-primary btn-sm">Aceitar</button></td></tr>
+          <tr><td style="font-weight:600;">CasaFacil</td><td>Aspirador Portatil</td><td style="color:var(--green);font-weight:600;">18%</td><td><span class="badge badge-blue">Aberta</span></td><td><span class="badge badge-green">Ativa</span></td><td><button class="btn btn-secondary btn-sm">Ver</button></td></tr>
+          <tr><td style="font-weight:600;">AromaHouse</td><td>Difusor Premium 500ml</td><td style="color:var(--green);font-weight:600;">30%</td><td><span class="badge badge-pink">Convite</span></td><td><span class="badge badge-orange">Pendente</span></td><td><button class="btn btn-primary btn-sm">Aceitar</button></td></tr>
+        </tbody>
+      </table></div></div>
+    </div>
+
+    <!-- SHOPPABLE VIDEOS -->
+    <div class="page" id="page-shoppable">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;"><div style="font-size:13px;color:var(--text-secondary);">Videos com produto vinculado</div><button class="btn btn-primary btn-sm">+ Novo Shoppable Video</button></div>
+      <div class="shoppable-grid">
+        <div class="shoppable-card"><div class="shoppable-thumb">&#9654;</div><div class="shoppable-info"><div class="shoppable-title">Review Piso Vinilico Click</div><div class="shoppable-status"><span class="badge badge-green">Publicado</span></div><div class="shoppable-stats"><div>Views <span>12.4k</span></div><div>Vendas <span>23</span></div><div>GMV <span>R$ 4.3k</span></div></div></div></div>
+        <div class="shoppable-card"><div class="shoppable-thumb">&#9654;</div><div class="shoppable-info"><div class="shoppable-title">Luminaria LED Troca de Cor</div><div class="shoppable-status"><span class="badge badge-green">Publicado</span></div><div class="shoppable-stats"><div>Views <span>8.7k</span></div><div>Vendas <span>18</span></div><div>GMV <span>R$ 1.4k</span></div></div></div></div>
+        <div class="shoppable-card"><div class="shoppable-thumb">&#9654;</div><div class="shoppable-info"><div class="shoppable-title">Antes e Depois Parede 3D</div><div class="shoppable-status"><span class="badge badge-blue">Em Analise</span></div><div class="shoppable-stats"><div>Views <span>--</span></div><div>Vendas <span>--</span></div><div>GMV <span>--</span></div></div></div></div>
+        <div class="shoppable-card"><div class="shoppable-thumb">&#9654;</div><div class="shoppable-info"><div class="shoppable-title">Unboxing Kit Organizadores</div><div class="shoppable-status"><span class="badge badge-green">Publicado</span></div><div class="shoppable-stats"><div>Views <span>15.2k</span></div><div>Vendas <span>41</span></div><div>GMV <span>R$ 1.8k</span></div></div></div></div>
+      </div>
+    </div>
+
+    <!-- NOTIFICATIONS -->
+    <div class="page" id="page-notifications">
+      <div class="card">
+        <div class="card-header"><span class="card-title">Notificacoes</span><button class="btn btn-secondary btn-sm">Marcar todas como lidas</button></div>
+        <div class="notif-list">
+          <div class="notif-item unread"><div class="notif-icon" style="background:var(--green-bg);color:var(--green);">R$</div><div class="notif-content"><div class="notif-text"><strong>Nova venda!</strong> Piso Vinilico Click vendido por R$ 189,90. Comissao: R$ 37,98</div><div class="notif-time">Ha 23 minutos</div></div></div>
+          <div class="notif-item unread"><div class="notif-icon" style="background:var(--pink-bg);color:var(--pink);">&#129309;</div><div class="notif-content"><div class="notif-text"><strong>Novo convite!</strong> LuzMania convidou voce para promover Fita LED 5m RGB com 22% de comissao</div><div class="notif-time">Ha 1 hora</div></div></div>
+          <div class="notif-item unread"><div class="notif-icon" style="background:var(--green-bg);color:var(--green);">R$</div><div class="notif-content"><div class="notif-text"><strong>Nova venda!</strong> Luminaria LED WiFi vendida por R$ 79,90. Comissao: R$ 15,98</div><div class="notif-time">Ha 1 hora</div></div></div>
+          <div class="notif-item unread"><div class="notif-icon" style="background:var(--blue-bg);color:var(--blue);">&#128249;</div><div class="notif-content"><div class="notif-text"><strong>Video aprovado!</strong> "Antes e Depois Parede 3D" passou na analise e foi publicado</div><div class="notif-time">Ha 3 horas</div></div></div>
+          <div class="notif-item unread"><div class="notif-icon" style="background:var(--orange-bg);color:var(--orange);">&#9733;</div><div class="notif-content"><div class="notif-text"><strong>Trending!</strong> Luminaria LED WiFi entrou no Top 10 de produtos mais vendidos na categoria Casa</div><div class="notif-time">Ha 5 horas</div></div></div>
+          <div class="notif-item"><div class="notif-icon" style="background:var(--green-bg);color:var(--green);">R$</div><div class="notif-content"><div class="notif-text"><strong>Nova venda!</strong> Kit Organizadores vendido por R$ 44,90. Comissao: R$ 8,98</div><div class="notif-time">Ha 8 horas</div></div></div>
+          <div class="notif-item"><div class="notif-icon" style="background:var(--accent-glow);color:var(--accent-light);">&#128197;</div><div class="notif-content"><div class="notif-text"><strong>Lembrete:</strong> Video "Review Piso Click" agendado para amanha as 10:00</div><div class="notif-time">Ha 12 horas</div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONNECT -->
+    <div class="page" id="page-connect">
+      <div class="connect-container">
+        <div class="connect-logo">S</div>
+        <div class="connect-title">Conectar sua Conta TikTok</div>
+        <div class="connect-desc">Escaneie o QR Code com o app do TikTok para conectar sua conta ao Stage e liberar todas as funcionalidades.</div>
+        <div class="qr-box" id="qrBox"><div style="color:var(--text-muted);font-size:13px;">Clique abaixo para gerar o QR Code</div></div>
+        <div id="connectStatus" style="font-size:13px;color:var(--accent-light);margin-bottom:8px;min-height:20px;"></div>
+        <div style="margin-bottom:8px;"><button class="btn btn-primary" onclick="startTikTokConnect()">&#128260; Gerar QR Code</button></div>
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:32px;">O QR Code expira em 5 minutos</div>
+        <div class="connect-steps">
+          <div class="connect-step"><div class="step-num">1</div><div class="step-text">Abra o app do TikTok no seu celular</div></div>
+          <div class="connect-step"><div class="step-num">2</div><div class="step-text">Toque no icone de QR Code na tela de login ou no perfil</div></div>
+          <div class="connect-step"><div class="step-num">3</div><div class="step-text">Escaneie o codigo acima e autorize o acesso</div></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</div>
+
+<script>
+const API='';
+const USERS={stage:'stage2024',kaue:'kaue2024'};
+const NAMES={stage:'Stage Admin',kaue:'Kaue'};
+function doLogin(){var u=document.getElementById('loginUser').value.trim().toLowerCase(),p=document.getElementById('loginPass').value;if(USERS[u]&&USERS[u]===p){document.getElementById('loginScreen').style.display='none';document.getElementById('appWrapper').style.display='';sessionStorage.setItem('stageUser',u);loadAccounts();}else{var e=document.getElementById('loginError');e.textContent='Usuario ou senha incorretos';e.style.display='block';}}
+function checkSession(){if(sessionStorage.getItem('stageUser')){document.getElementById('loginScreen').style.display='none';document.getElementById('appWrapper').style.display='';loadAccounts();}}
+async function loadAccounts(){try{var r=await fetch(API+'/api/accounts');var d=await r.json();if(d.accounts&&d.accounts.length>0){var a=d.accounts[0];var n=document.querySelector('.account-name');var h=document.querySelector('.account-handle');if(n)n.textContent=a.display_name||a.username||'Conta conectada';if(h)h.textContent='@'+(a.username||a.open_id.slice(0,8));}}catch(e){console.log('loadAccounts',e);}}
+async function startTikTokConnect(){var q=document.getElementById('qrBox'),s=document.getElementById('connectStatus');q.innerHTML='<div style="color:var(--text-muted);font-size:13px;">Gerando QR Code...</div>';s.textContent='';try{var r=await fetch(API+'/api/qrcode/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});var d=await r.json();if(d.success&&d.qr_image){q.innerHTML='<img src="data:image/png;base64,'+d.qr_image+'" style="width:200px;height:200px;border-radius:12px;">';startPolling(d.token);}else{q.innerHTML='<div style="color:var(--orange);">Erro ao gerar QR. Tente novamente.</div>';}}catch(e){q.innerHTML='<div style="color:var(--orange);">Erro de conexao. Verifique o backend.</div>';}}
+var pollInterval=null;
+function startPolling(token){var s=document.getElementById('connectStatus');if(pollInterval)clearInterval(pollInterval);pollInterval=setInterval(async function(){try{var r=await fetch(API+'/api/qrcode/poll?token='+token);var d=await r.json();if(d.status==='scanned')s.textContent='QR escaneado! Confirme no app...';else if(d.status==='confirmed'){s.innerHTML='<span style="color:var(--green);">Conta conectada com sucesso!</span>';clearInterval(pollInterval);setTimeout(function(){loadAccounts();navigateTo('dashboard');},2000);}else if(d.status==='expired'){s.textContent='QR expirado. Clique para gerar novo.';clearInterval(pollInterval);}}catch(e){console.log('poll',e);}},3000);}
+function navigateTo(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const pageEl = document.getElementById('page-' + page);
+  const navEl = document.querySelector('[data-page="' + page + '"]');
+  if (pageEl) pageEl.classList.add('active');
+  if (navEl) navEl.classList.add('active');
+  const titles = { dashboard:'Dashboard', gmvmax:'GMV Max', trending:'Trending', scripts:'Script Generator', editor:'Video Editor', schedule:'Post & Schedule', shoppable:'Shoppable Videos', mytiktok:'Minha Vitrine', links:'Links de Afiliado', collabs:'Colaboracoes', notifications:'Notificacoes', connect:'Conectar Conta' };
+  document.getElementById('pageTitle').textContent = titles[page] || page;
+}
+document.querySelectorAll('.nav-item').forEach(item => { item.addEventListener('click', () => navigateTo(item.dataset.page)); });
+document.querySelectorAll('.tabs').forEach(tabs => { tabs.querySelectorAll('.tab').forEach(tab => { tab.addEventListener('click', () => { tabs.querySelectorAll('.tab').forEach(t => t.classList.remove('active')); tab.classList.add('active'); }); }); });
+
+function buildChart(containerId, values, labels) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  const max = Math.max(...values);
+  container.innerHTML = '';
+  values.forEach((v, i) => {
+    const bar = document.createElement('div');
+    bar.className = 'chart-bar';
+    bar.style.height = (v / max * 100) + '%';
+    bar.setAttribute('data-label', labels[i]);
+    container.appendChild(bar);
+  });
+}
+buildChart('salesChart', [2800,3100,2400,3600,4100,3800,2900,3200,4500,3900,4200,3700,3400,4280], ['19','20','21','22','23','24','25','26','27','28','29','30','01','Hoje']);
+buildChart('gmvChart', [1200,1800,2100,1600,1900,2400,1480], ['Seg','Ter','Qua','Qui','Sex','Sab','Dom']);
+
+checkSession();
+
+function generateScript() {
+  const output = document.getElementById('scriptOutput');
+  const body = output.querySelector('.script-output');
+  body.style.opacity = '0.3';
+  setTimeout(() => { body.style.opacity = '1'; }, 600);
+}
+
+document.querySelectorAll('.card-tab').forEach(tab => { tab.addEventListener('click', function() { this.parentElement.querySelectorAll('.card-tab').forEach(t => t.classList.remove('active')); this.classList.add('active'); }); });
+document.querySelectorAll('.link-copy').forEach(btn => { btn.addEventListener('click', function() { this.textContent = 'Copiado!'; this.style.background = 'var(--green)'; setTimeout(() => { this.textContent = 'Copiar'; this.style.background = 'var(--accent)'; }, 1500); }); });
+</script>
+</body>
+</html>
