@@ -394,7 +394,7 @@ app.get('/api/user/:openId', async (req, res) => {
     const response = await axios.get(
       `${TIKTOK_API}/v2/user/info/`,
       {
-        params: { fields: 'open_id,union_id,avatar_url,display_name,username' },
+        params: { fields: 'open_id,union_id,avatar_url,display_name,username,follower_count,following_count,likes_count,video_count,bio_description,profile_deep_link,is_verified' },
         headers: { 'Authorization': `Bearer ${stored.access_token}` }
       }
     );
@@ -403,6 +403,36 @@ app.get('/api/user/:openId', async (req, res) => {
 
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch user info', message: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════
+//  6b. VIDEOS - List user's TikTok videos
+// ════════════════════════════════════════════════════════
+app.get('/api/videos/:openId', async (req, res) => {
+  try {
+    const stored = await getValidToken(req.params.openId);
+    if (!stored) return res.status(401).json({ error: 'Account not connected or token expired' });
+
+    const cursor = req.query.cursor || 0;
+    const max_count = req.query.max_count || 20;
+
+    const response = await axios.post(
+      `${TIKTOK_API}/v2/video/list/`,
+      { max_count: parseInt(max_count), cursor: parseInt(cursor) },
+      {
+        headers: {
+          'Authorization': `Bearer ${stored.access_token}`,
+          'Content-Type': 'application/json'
+        },
+        params: { fields: 'id,title,video_description,duration,cover_image_url,share_url,view_count,like_count,comment_count,share_count,create_time' }
+      }
+    );
+
+    res.json(response.data);
+
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch videos', message: err.message, details: err.response?.data });
   }
 });
 

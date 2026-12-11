@@ -1302,12 +1302,299 @@ tr:hover td { background: rgba(255,255,255,0.02); }
 const API='';
 const USERS={stage:'stage2024',kaue:'kaue2024'};
 const NAMES={stage:'Stage Admin',kaue:'Kaue'};
-function doLogin(){var u=document.getElementById('loginUser').value.trim().toLowerCase(),p=document.getElementById('loginPass').value;if(USERS[u]&&USERS[u]===p){document.getElementById('loginScreen').style.display='none';document.getElementById('appWrapper').style.display='';sessionStorage.setItem('stageUser',u);loadAccounts();}else{var e=document.getElementById('loginError');e.textContent='Usuario ou senha incorretos';e.style.display='block';}}
-function checkSession(){if(sessionStorage.getItem('stageUser')){document.getElementById('loginScreen').style.display='none';document.getElementById('appWrapper').style.display='';loadAccounts();}}
-async function loadAccounts(){try{var r=await fetch(API+'/api/accounts');var d=await r.json();if(d.accounts&&d.accounts.length>0){var a=d.accounts[0];var n=document.querySelector('.account-name');var h=document.querySelector('.account-handle');if(n)n.textContent=a.display_name||a.username||'Conta conectada';if(h)h.textContent='@'+(a.username||a.open_id.slice(0,8));}}catch(e){console.log('loadAccounts',e);}}
-async function startTikTokConnect(){var q=document.getElementById('qrBox'),s=document.getElementById('connectStatus');q.innerHTML='<div style="color:var(--text-muted);font-size:13px;">Gerando QR Code...</div>';s.textContent='';try{var r=await fetch(API+'/api/qrcode/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});var d=await r.json();if(d.success&&d.qr_image){q.innerHTML='<img src="'+d.qr_image+'" style="width:200px;height:200px;border-radius:12px;">';startPolling(d.token);}else{q.innerHTML='<div style="color:var(--orange);">Erro ao gerar QR. Tente novamente.</div>';}}catch(e){q.innerHTML='<div style="color:var(--orange);">Erro de conexao. Verifique o backend.</div>';}}
 var pollInterval=null;
-function startPolling(token){var s=document.getElementById('connectStatus');if(pollInterval)clearInterval(pollInterval);pollInterval=setInterval(async function(){try{var r=await fetch(API+'/api/qrcode/poll?token='+token);var d=await r.json();if(d.status==='scanned')s.textContent='QR escaneado! Confirme no app...';else if(d.status==='confirmed'){s.innerHTML='<span style="color:var(--green);">Conta conectada com sucesso!</span>';clearInterval(pollInterval);setTimeout(function(){loadAccounts();navigateTo('dashboard');},2000);}else if(d.status==='expired'){s.textContent='QR expirado. Clique para gerar novo.';clearInterval(pollInterval);}}catch(e){console.log('poll',e);}},3000);}
+var connectedAccount=null;
+
+function doLogin(){
+  var u=document.getElementById('loginUser').value.trim().toLowerCase();
+  var p=document.getElementById('loginPass').value;
+  if(USERS[u]&&USERS[u]===p){
+    document.getElementById('loginScreen').style.display='none';
+    document.getElementById('appWrapper').style.display='';
+    sessionStorage.setItem('stageUser',u);
+    loadAccounts();
+  }else{
+    var e=document.getElementById('loginError');
+    e.textContent='Usuario ou senha incorretos';
+    e.style.display='block';
+  }
+}
+
+function checkSession(){
+  if(sessionStorage.getItem('stageUser')){
+    document.getElementById('loginScreen').style.display='none';
+    document.getElementById('appWrapper').style.display='';
+    loadAccounts();
+  }
+}
+
+async function loadAccounts(){
+  try{
+    var r=await fetch(API+'/api/accounts');
+    var d=await r.json();
+    if(d.accounts&&d.accounts.length>0){
+      var a=d.accounts[0];
+      connectedAccount=a;
+      // Update sidebar account info from accounts list
+      updateSidebar(a.display_name||a.username||'Conta conectada', a.username||a.open_id.slice(0,8), null);
+      // Now fetch full profile with avatar and stats
+      loadUserProfile(a.open_id);
+      // Load videos
+      loadVideos(a.open_id);
+      // Update connect page status
+      var connectPage=document.getElementById('page-connect');
+      if(connectPage){
+        var container=connectPage.querySelector('.connect-container');
+        if(container){
+          container.innerHTML='<div class="connect-logo" style="background:var(--green);font-size:28px;">&#10003;</div>'
+            +'<div class="connect-title">Conta Conectada!</div>'
+            +'<div class="connect-desc" style="color:var(--green);">Sua conta TikTok esta conectada e funcionando.</div>'
+            +'<div id="profileCard" style="margin:20px 0;padding:20px;background:var(--bg-card);border-radius:var(--radius);border:1px solid var(--border);text-align:left;"></div>'
+            +'<button class="btn btn-secondary" onclick="navigateTo(\'dashboard\')">Ir para Dashboard</button>';
+        }
+      }
+    }else{
+      updateSidebar('Nenhuma conta','conecte sua conta',null);
+    }
+  }catch(e){
+    console.log('loadAccounts error:',e);
+    updateSidebar('Erro ao carregar','verifique o backend',null);
+  }
+}
+
+function updateSidebar(name,handle,avatarUrl){
+  var n=document.querySelector('.account-name');
+  var h=document.querySelector('.account-handle');
+  var av=document.querySelector('.account-avatar');
+  if(n) n.textContent=name;
+  if(h) h.textContent='@'+handle;
+  if(av && avatarUrl){
+    av.style.backgroundImage='url('+avatarUrl+')';
+    av.style.backgroundSize='cover';
+    av.style.backgroundPosition='center';
+    av.textContent='';
+  }
+}
+
+async function loadUserProfile(openId){
+  try{
+    var r=await fetch(API+'/api/user/'+openId);
+    var d=await r.json();
+    if(d.data&&d.data.user){
+      var u=d.data.user;
+      // Update sidebar with real data
+      updateSidebar(
+        u.display_name||u.username||'Conta conectada',
+        u.username||openId.slice(0,8),
+        u.avatar_url||null
+      );
+      // Update header user name
+      var headerUser=document.getElementById('headerUserName');
+      if(headerUser) headerUser.textContent=u.display_name||u.username||'User';
+      // Update profile card on connect page
+      var profileCard=document.getElementById('profileCard');
+      if(profileCard){
+        var html='<div style="display:flex;align-items:center;gap:16px;">';
+        if(u.avatar_url){
+          html+='<img src="'+u.avatar_url+'" style="width:64px;height:64px;border-radius:50%;object-fit:cover;">';
+        }
+        html+='<div>';
+        html+='<div style="font-size:18px;font-weight:700;">'+escH(u.display_name||'')+'</div>';
+        html+='<div style="font-size:13px;color:var(--text-secondary);">@'+escH(u.username||'')+'</div>';
+        if(u.bio_description) html+='<div style="font-size:12px;color:var(--text-muted);margin-top:4px;">'+escH(u.bio_description)+'</div>';
+        html+='</div></div>';
+        // Stats row
+        var stats=[
+          {label:'Seguidores',value:u.follower_count},
+          {label:'Seguindo',value:u.following_count},
+          {label:'Curtidas',value:u.likes_count},
+          {label:'Videos',value:u.video_count}
+        ];
+        html+='<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px;">';
+        stats.forEach(function(s){
+          if(s.value!==undefined&&s.value!==null){
+            html+='<div style="text-align:center;padding:8px;background:var(--bg-elevated);border-radius:8px;">'
+              +'<div style="font-size:16px;font-weight:700;">'+formatNum(s.value)+'</div>'
+              +'<div style="font-size:11px;color:var(--text-muted);">'+s.label+'</div></div>';
+          }
+        });
+        html+='</div>';
+        profileCard.innerHTML=html;
+      }
+      // Update dashboard stats header with real profile stats
+      updateDashboardProfile(u);
+    }
+  }catch(e){
+    console.log('loadUserProfile error:',e);
+  }
+}
+
+function updateDashboardProfile(user){
+  // Add a real profile banner at the top of dashboard
+  var dashboard=document.getElementById('page-dashboard');
+  if(!dashboard) return;
+  var existing=document.getElementById('realProfileBanner');
+  if(existing) existing.remove();
+  var banner=document.createElement('div');
+  banner.id='realProfileBanner';
+  banner.style.cssText='margin-bottom:20px;padding:20px;background:var(--bg-card);border-radius:var(--radius);border:1px solid var(--border);display:flex;align-items:center;gap:20px;';
+  var html='';
+  if(user.avatar_url){
+    html+='<img src="'+user.avatar_url+'" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid var(--accent);">';
+  }
+  html+='<div style="flex:1;">';
+  html+='<div style="font-size:18px;font-weight:700;">'+escH(user.display_name||'')+'</div>';
+  html+='<div style="font-size:13px;color:var(--text-secondary);">@'+escH(user.username||'')+'</div>';
+  html+='</div>';
+  var stats=[
+    {label:'Seguidores',value:user.follower_count,icon:'&#128101;'},
+    {label:'Curtidas',value:user.likes_count,icon:'&#10084;'},
+    {label:'Videos',value:user.video_count,icon:'&#127909;'}
+  ];
+  html+='<div style="display:flex;gap:24px;">';
+  stats.forEach(function(s){
+    if(s.value!==undefined&&s.value!==null){
+      html+='<div style="text-align:center;"><div style="font-size:18px;font-weight:700;">'+formatNum(s.value)+'</div>'
+        +'<div style="font-size:11px;color:var(--text-muted);">'+s.icon+' '+s.label+'</div></div>';
+    }
+  });
+  html+='</div>';
+  banner.innerHTML=html;
+  dashboard.insertBefore(banner,dashboard.firstChild);
+}
+
+async function loadVideos(openId){
+  try{
+    var r=await fetch(API+'/api/videos/'+openId);
+    var d=await r.json();
+    if(d.data&&d.data.videos&&d.data.videos.length>0){
+      renderVideoList(d.data.videos);
+      renderShoppableFromVideos(d.data.videos);
+    }else{
+      console.log('No videos returned or error:',d);
+    }
+  }catch(e){
+    console.log('loadVideos error:',e);
+  }
+}
+
+function renderVideoList(videos){
+  // Replace the "Minha Vitrine" page content with real videos
+  var page=document.getElementById('page-mytiktok');
+  if(!page) return;
+  var html='<div class="tabs"><button class="tab active">Meus Videos</button><button class="tab">Vitrine</button></div>';
+  html+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">';
+  html+='<div style="font-size:13px;color:var(--text-secondary);">'+videos.length+' videos encontrados</div>';
+  html+='</div>';
+  html+='<div class="showcase-grid">';
+  videos.forEach(function(v){
+    var views=v.view_count!==undefined?formatNum(v.view_count):'--';
+    var likes=v.like_count!==undefined?formatNum(v.like_count):'--';
+    var comments=v.comment_count!==undefined?formatNum(v.comment_count):'--';
+    var shares=v.share_count!==undefined?formatNum(v.share_count):'--';
+    var title=v.title||v.video_description||'Video sem titulo';
+    var date=v.create_time?new Date(v.create_time*1000).toLocaleDateString('pt-BR'):'';
+    var thumb=v.cover_image_url||'';
+    html+='<div class="showcase-item" style="cursor:pointer;" onclick="'+(v.share_url?'window.open(\''+v.share_url+'\',\'_blank\')':'')+'"">';
+    if(thumb){
+      html+='<div class="showcase-img" style="background-image:url('+thumb+');background-size:cover;background-position:center;font-size:0;position:relative;">'
+        +'<div style="position:absolute;bottom:4px;right:4px;background:rgba(0,0,0,0.7);color:white;font-size:10px;padding:2px 6px;border-radius:4px;">'
+        +(v.duration?Math.floor(v.duration/60)+':'+String(v.duration%60).padStart(2,'0'):'')+'</div></div>';
+    }else{
+      html+='<div class="showcase-img">&#127909;</div>';
+    }
+    html+='<div class="showcase-details">';
+    html+='<div class="showcase-name" style="font-size:12px;line-height:1.3;">'+escH(title.slice(0,60))+'</div>';
+    html+='<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:4px;margin-top:8px;font-size:11px;color:var(--text-muted);">';
+    html+='<div>&#128065; '+views+'</div>';
+    html+='<div>&#10084; '+likes+'</div>';
+    html+='<div>&#128172; '+comments+'</div>';
+    html+='<div>&#128260; '+shares+'</div>';
+    html+='</div>';
+    if(date) html+='<div style="font-size:10px;color:var(--text-muted);margin-top:4px;">'+date+'</div>';
+    html+='</div></div>';
+  });
+  html+='</div>';
+  page.innerHTML=html;
+}
+
+function renderShoppableFromVideos(videos){
+  // Also update the shoppable page with real video data
+  var page=document.getElementById('page-shoppable');
+  if(!page) return;
+  var html='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">';
+  html+='<div style="font-size:13px;color:var(--text-secondary);">'+videos.length+' videos da sua conta</div></div>';
+  html+='<div class="shoppable-grid">';
+  videos.slice(0,8).forEach(function(v){
+    var title=v.title||v.video_description||'Video';
+    var views=v.view_count!==undefined?formatNum(v.view_count):'--';
+    var likes=v.like_count!==undefined?formatNum(v.like_count):'--';
+    var thumb=v.cover_image_url||'';
+    html+='<div class="shoppable-card">';
+    if(thumb){
+      html+='<div class="shoppable-thumb" style="background-image:url('+thumb+');background-size:cover;background-position:center;font-size:0;"></div>';
+    }else{
+      html+='<div class="shoppable-thumb">&#9654;</div>';
+    }
+    html+='<div class="shoppable-info"><div class="shoppable-title">'+escH(title.slice(0,50))+'</div>';
+    html+='<div class="shoppable-stats"><div>Views <span>'+views+'</span></div><div>Likes <span>'+likes+'</span></div></div>';
+    html+='</div></div>';
+  });
+  html+='</div>';
+  page.innerHTML=html;
+}
+
+function formatNum(n){
+  if(n===undefined||n===null) return '--';
+  if(n>=1000000) return (n/1000000).toFixed(1)+'M';
+  if(n>=1000) return (n/1000).toFixed(1)+'k';
+  return String(n);
+}
+
+function escH(s){
+  var d=document.createElement('div');
+  d.textContent=s;
+  return d.innerHTML;
+}
+
+async function startTikTokConnect(){
+  var q=document.getElementById('qrBox'),s=document.getElementById('connectStatus');
+  q.innerHTML='<div style="color:var(--text-muted);font-size:13px;">Gerando QR Code...</div>';
+  s.textContent='';
+  try{
+    var r=await fetch(API+'/api/qrcode/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    var d=await r.json();
+    if(d.success&&d.qr_image){
+      q.innerHTML='<img src="'+d.qr_image+'" style="width:200px;height:200px;border-radius:12px;">';
+      startPolling(d.token);
+    }else{
+      q.innerHTML='<div style="color:var(--orange);">Erro ao gerar QR. Tente novamente.</div>';
+    }
+  }catch(e){
+    q.innerHTML='<div style="color:var(--orange);">Erro de conexao. Verifique o backend.</div>';
+  }
+}
+
+function startPolling(token){
+  var s=document.getElementById('connectStatus');
+  if(pollInterval)clearInterval(pollInterval);
+  pollInterval=setInterval(async function(){
+    try{
+      var r=await fetch(API+'/api/qrcode/poll?token='+token);
+      var d=await r.json();
+      if(d.status==='scanned') s.textContent='QR escaneado! Confirme no app...';
+      else if(d.status==='confirmed'){
+        s.innerHTML='<span style="color:var(--green);">Conta conectada com sucesso!</span>';
+        clearInterval(pollInterval);
+        setTimeout(function(){loadAccounts();navigateTo('dashboard');},2000);
+      }else if(d.status==='expired'){
+        s.textContent='QR expirado. Clique para gerar novo.';
+        clearInterval(pollInterval);
+      }
+    }catch(e){console.log('poll',e);}
+  },3000);
+}
+
 function navigateTo(page) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
@@ -1318,6 +1605,7 @@ function navigateTo(page) {
   const titles = { dashboard:'Dashboard', gmvmax:'GMV Max', trending:'Trending', scripts:'Script Generator', editor:'Video Editor', schedule:'Post & Schedule', shoppable:'Shoppable Videos', mytiktok:'Minha Vitrine', links:'Links de Afiliado', collabs:'Colaboracoes', notifications:'Notificacoes', connect:'Conectar Conta' };
   document.getElementById('pageTitle').textContent = titles[page] || page;
 }
+
 document.querySelectorAll('.nav-item').forEach(item => { item.addEventListener('click', () => navigateTo(item.dataset.page)); });
 document.querySelectorAll('.tabs').forEach(tabs => { tabs.querySelectorAll('.tab').forEach(tab => { tab.addEventListener('click', () => { tabs.querySelectorAll('.tab').forEach(t => t.classList.remove('active')); tab.classList.add('active'); }); }); });
 
