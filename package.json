@@ -1,0 +1,18 @@
+{
+  "name": "stage-app-backend",
+  "version": "1.0.0",
+  "description": "Backend OAuth + API proxy for Stage App - TikTok Login Kit",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "axios": "^1.6.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "qrcode": "^1.5.3"
+  }
+}
