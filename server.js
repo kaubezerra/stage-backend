@@ -22,7 +22,8 @@ const supabase = createClient(
 // ── CORS ────────────────────────────────────────────────
 const allowedOrigins = [
   process.env.FRONTEND_URL || 'http://localhost:5500',
-  'https://claude.ai'
+  'https://claude.ai',
+  'https://stage-backend-kappa.vercel.app'
 ].filter(Boolean);
 
 app.use(cors({
