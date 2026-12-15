@@ -1,8 +1,8 @@
-const path = require('path');
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const axios = require('axios');
+const crypto = require('crypto');
 const QRCode = require('qrcode');
 const { createClient } = require('@supabase/supabase-js');
 
@@ -13,6 +13,8 @@ const PORT = process.env.PORT || 3000;
 const CLIENT_KEY = process.env.TIKTOK_CLIENT_KEY;
 const CLIENT_SECRET = process.env.TIKTOK_CLIENT_SECRET;
 const TIKTOK_API = 'https://open.tiktokapis.com';
+const JWT_SECRET = process.env.JWT_SECRET || 'stage-mvp-secret-change-me';
+const CAKTO_WEBHOOK_SECRET = process.env.CAKTO_WEBHOOK_SECRET || '';
 
 // ── Supabase ────────────────────────────────────────────
 const supabase = createClient(
@@ -34,10 +36,52 @@ app.use(cors({
   },
   credentials: true
 }));
-app.use(express.json());
-app.use(express.static(path.join(__dirname, 'public')));
 
-// ── Token helpers ───────────────────────────────────────
+// Raw body for webhook signature verification
+app.use('/api/webhook/cakto', express.raw({ type: 'application/json' }));
+app.use(express.json());
+
+// ── Serve frontend ─────────────────────────────────────
+app.use(express.static('public'));
+
+// ════════════════════════════════════════════════════════
+//  JWT AUTH HELPERS
+// ════════════════════════════════════════════════════════
+function signJwt(payload) {
+  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+  const body = Buffer.from(JSON.stringify({ ...payload, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 86400 * 7 })).toString('base64url');
+  const sig = crypto.createHmac('sha256', JWT_SECRET).update(`${header}.${body}`).digest('base64url');
+  return `${header}.${body}.${sig}`;
+}
+
+function verifyJwt(token) {
+  try {
+    const [header, body, sig] = token.split('.');
+    const expected = crypto.createHmac('sha256', JWT_SECRET).update(`${header}.${body}`).digest('base64url');
+    if (sig !== expected) return null;
+    const payload = JSON.parse(Buffer.from(body, 'base64url').toString());
+    if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) return null;
+    return payload;
+  } catch { return null; }
+}
+
+function hashPassword(password) {
+  return crypto.createHash('sha256').update(password + JWT_SECRET).digest('hex');
+}
+
+// ── Auth middleware ─────────────────────────────────────
+function authMiddleware(req, res, next) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Token não fornecido' });
+  }
+  const payload = verifyJwt(authHeader.slice(7));
+  if (!payload) return res.status(401).json({ error: 'Token inválido ou expirado' });
+  req.user = payload;
+  next();
+}
+
+// ── TikTok Token helpers ───────────────────────────────
 async function saveToken(openId, tokenData) {
   const row = {
     open_id: openId,
@@ -62,7 +106,6 @@ async function getToken(openId) {
 async function refreshAccessToken(openId) {
   const stored = await getToken(openId);
   if (!stored || !stored.refresh_token) return null;
-
   const response = await axios.post(
     `${TIKTOK_API}/v2/oauth/token/`,
     new URLSearchParams({
@@ -73,10 +116,8 @@ async function refreshAccessToken(openId) {
     }).toString(),
     { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
   );
-
   const tokenData = response.data.data || response.data;
   if (!tokenData.access_token) return null;
-
   await saveToken(openId, tokenData);
   return tokenData;
 }
@@ -84,43 +125,18 @@ async function refreshAccessToken(openId) {
 async function getValidToken(openId) {
   const stored = await getToken(openId);
   if (!stored) return null;
-
   if (Date.now() >= stored.expires_at) {
     console.log('[Auth] Token expired, refreshing...');
     const refreshed = await refreshAccessToken(openId);
     if (!refreshed) return null;
     return await getToken(openId);
   }
-
   return stored;
 }
 
-// ── QR code generation logic ────────────────────────────
-async function generateQrCode() {
-  const response = await axios.post(
-    `${TIKTOK_API}/v2/oauth/get_qrcode/`,
-    new URLSearchParams({
-      client_key: CLIENT_KEY,
-      client_secret: CLIENT_SECRET,
-      scope: 'user.info.profile,user.info.stats,video.list,video.manage',
-      state: `stage_${Date.now()}`
-    }).toString(),
-    { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
-  );
-
-  const raw = response.data;
-  const d = raw.data || raw;
-  const scanUrl = d.scan_qrcode_url;
-  const qrToken = d.token;
-
-  if (!scanUrl) throw new Error('TikTok API did not return scan URL');
-
-  const qrDataUrl = await QRCode.toDataURL(scanUrl, { width: 300, margin: 2 });
-
-  return { qr_url: scanUrl, qr_image: qrDataUrl, token: qrToken, expires_in: d.expires_in || 300 };
-}
-
-// ── Health check ────────────────────────────────────────
+// ════════════════════════════════════════════════════════
+//  HEALTH CHECK
+// ════════════════════════════════════════════════════════
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
@@ -131,17 +147,238 @@ app.get('/api/health', (req, res) => {
 });
 
 // ════════════════════════════════════════════════════════
-//  1. GENERATE QR CODE
+//  AUTH: REGISTER
 // ════════════════════════════════════════════════════════
-app.post('/api/qrcode/generate', async (req, res) => {
+app.post('/api/auth/register', async (req, res) => {
+  try {
+    const { name, email, password } = req.body;
+    if (!name || !email || !password) {
+      return res.status(400).json({ error: 'Nome, email e senha são obrigatórios' });
+    }
+    if (password.length < 6) {
+      return res.status(400).json({ error: 'Senha deve ter no mínimo 6 caracteres' });
+    }
+
+    // Check if email exists
+    const { data: existing } = await supabase.from('users').select('id').eq('email', email.toLowerCase()).single();
+    if (existing) {
+      return res.status(409).json({ error: 'Email já cadastrado' });
+    }
+
+    const passwordHash = hashPassword(password);
+    const { data: user, error } = await supabase.from('users').insert({
+      name,
+      email: email.toLowerCase(),
+      password_hash: passwordHash,
+      plan: 'free',
+      active: true
+    }).select('id, name, email, plan, active, created_at').single();
+
+    if (error) {
+      console.error('[Register] DB error:', error);
+      return res.status(500).json({ error: 'Erro ao criar conta' });
+    }
+
+    const token = signJwt({ id: user.id, email: user.email, plan: user.plan });
+    res.json({ success: true, user, token });
+
+  } catch (err) {
+    console.error('[Register] Error:', err.message);
+    res.status(500).json({ error: 'Erro interno' });
+  }
+});
+
+// ════════════════════════════════════════════════════════
+//  AUTH: LOGIN
+// ════════════════════════════════════════════════════════
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email e senha são obrigatórios' });
+    }
+
+    const { data: user, error } = await supabase.from('users')
+      .select('id, name, email, plan, active, password_hash, created_at')
+      .eq('email', email.toLowerCase()).single();
+
+    if (error || !user) {
+      return res.status(401).json({ error: 'Email ou senha incorretos' });
+    }
+
+    if (hashPassword(password) !== user.password_hash) {
+      return res.status(401).json({ error: 'Email ou senha incorretos' });
+    }
+
+    if (!user.active) {
+      return res.status(403).json({ error: 'Conta desativada' });
+    }
+
+    const token = signJwt({ id: user.id, email: user.email, plan: user.plan });
+    const { password_hash, ...safeUser } = user;
+    res.json({ success: true, user: safeUser, token });
+
+  } catch (err) {
+    console.error('[Login] Error:', err.message);
+    res.status(500).json({ error: 'Erro interno' });
+  }
+});
+
+// ════════════════════════════════════════════════════════
+//  AUTH: ME (get current user)
+// ════════════════════════════════════════════════════════
+app.get('/api/auth/me', authMiddleware, async (req, res) => {
+  try {
+    const { data: user, error } = await supabase.from('users')
+      .select('id, name, email, plan, active, created_at')
+      .eq('id', req.user.id).single();
+
+    if (error || !user) return res.status(404).json({ error: 'Usuário não encontrado' });
+
+    // Get linked TikTok accounts
+    const { data: connections } = await supabase.from('tiktok_connections')
+      .select('open_id, tiktok_username, connected_at')
+      .eq('user_id', user.id);
+
+    res.json({ user, tiktok_accounts: connections || [] });
+
+  } catch (err) {
+    res.status(500).json({ error: 'Erro interno' });
+  }
+});
+
+// ════════════════════════════════════════════════════════
+//  CAKTO WEBHOOK - Auto-activate after payment
+// ════════════════════════════════════════════════════════
+app.post('/api/webhook/cakto', async (req, res) => {
+  try {
+    const rawBody = req.body;
+    let payload;
+
+    if (Buffer.isBuffer(rawBody)) {
+      payload = JSON.parse(rawBody.toString());
+    } else {
+      payload = rawBody;
+    }
+
+    console.log('[Cakto Webhook] Event:', payload.event);
+
+    // Validate secret if configured
+    if (CAKTO_WEBHOOK_SECRET && payload.secret !== CAKTO_WEBHOOK_SECRET) {
+      console.warn('[Cakto Webhook] Invalid secret');
+      return res.status(401).json({ error: 'Invalid secret' });
+    }
+
+    // Handle signature validation (recommended method)
+    if (CAKTO_WEBHOOK_SECRET && req.headers['x-cakto-signature']) {
+      const timestamp = req.headers['x-cakto-timestamp'];
+      const signature = req.headers['x-cakto-signature'];
+      const bodyStr = Buffer.isBuffer(rawBody) ? rawBody.toString() : JSON.stringify(rawBody);
+      const expected = 'v1=' + crypto.createHmac('sha256', CAKTO_WEBHOOK_SECRET)
+        .update(`${timestamp}.${bodyStr}`).digest('hex');
+      if (signature !== expected) {
+        console.warn('[Cakto Webhook] Invalid HMAC signature');
+        return res.status(401).json({ error: 'Invalid signature' });
+      }
+    }
+
+    // Handle array (webhook V2) or single order
+    const orders = Array.isArray(payload.data) ? payload.data : [payload.data];
+
+    for (const order of orders) {
+      if (!order) continue;
+
+      const customerEmail = order.customer?.email?.toLowerCase();
+      if (!customerEmail) {
+        console.warn('[Cakto Webhook] No customer email in order');
+        continue;
+      }
+
+      // Log payment
+      await supabase.from('payments').upsert({
+        cakto_order_id: order.id || order.refId,
+        email: customerEmail,
+        customer_name: order.customer?.name,
+        event: payload.event,
+        status: order.status,
+        amount: order.amount,
+        product_name: order.product?.name,
+        raw_payload: payload,
+        created_at: new Date().toISOString()
+      }, { onConflict: 'cakto_order_id' });
+
+      // On purchase_approved, activate user
+      if (payload.event === 'purchase_approved' && order.status === 'paid') {
+        const { data: user } = await supabase.from('users')
+          .select('id').eq('email', customerEmail).single();
+
+        if (user) {
+          await supabase.from('users')
+            .update({ plan: 'pro', active: true })
+            .eq('id', user.id);
+          console.log(`[Cakto] Activated PRO for user ${customerEmail}`);
+        } else {
+          // Auto-create account with temporary password
+          const tempPassword = crypto.randomBytes(8).toString('hex');
+          const { data: newUser } = await supabase.from('users').insert({
+            name: order.customer?.name || 'Creator',
+            email: customerEmail,
+            password_hash: hashPassword(tempPassword),
+            plan: 'pro',
+            active: true
+          }).select('id').single();
+          console.log(`[Cakto] Auto-created PRO account for ${customerEmail}`);
+          // TODO: Send welcome email with temp password
+        }
+      }
+
+      // Handle refund/chargeback - downgrade
+      if (['refund', 'chargeback'].includes(payload.event)) {
+        await supabase.from('users')
+          .update({ plan: 'free' })
+          .eq('email', customerEmail);
+        console.log(`[Cakto] Downgraded ${customerEmail} to free`);
+      }
+    }
+
+    res.status(200).json({ received: true });
+
+  } catch (err) {
+    console.error('[Cakto Webhook] Error:', err.message);
+    res.status(200).json({ received: true, error: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════
+//  QR CODE GENERATION
+// ════════════════════════════════════════════════════════
+async function generateQrCode() {
+  const response = await axios.post(
+    `${TIKTOK_API}/v2/oauth/get_qrcode/`,
+    new URLSearchParams({
+      client_key: CLIENT_KEY,
+      client_secret: CLIENT_SECRET,
+      scope: 'user.info.profile,user.info.stats,video.list',
+      state: `stage_${Date.now()}`
+    }).toString(),
+    { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
+  );
+  const raw = response.data;
+  const d = raw.data || raw;
+  const scanUrl = d.scan_qrcode_url;
+  const qrToken = d.token;
+  if (!scanUrl) throw new Error('TikTok API did not return scan URL');
+  const qrDataUrl = await QRCode.toDataURL(scanUrl, { width: 300, margin: 2 });
+  return { qr_url: scanUrl, qr_image: qrDataUrl, token: qrToken, expires_in: d.expires_in || 300 };
+}
+
+app.post('/api/qrcode/generate', authMiddleware, async (req, res) => {
   try {
     if (!CLIENT_KEY || !CLIENT_SECRET) {
       return res.status(500).json({ error: 'Server not configured' });
     }
-
     const qrData = await generateQrCode();
     res.json({ success: true, ...qrData });
-
   } catch (err) {
     console.error('[QR Generate Error]', err.response?.data || err.message);
     res.status(500).json({ error: 'Failed to generate QR code', message: err.message });
@@ -149,62 +386,7 @@ app.post('/api/qrcode/generate', async (req, res) => {
 });
 
 // ════════════════════════════════════════════════════════
-//  1b. QR CODE PAGE (visual)
-// ════════════════════════════════════════════════════════
-app.get('/qrcode', async (req, res) => {
-  try {
-    const { qr_image, token } = await generateQrCode();
-
-    res.send(`<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Stage App - Login TikTok</title>
-<style>
-  body { font-family: system-ui; background: #0a0a0a; color: #fff; display: flex;
-         justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
-  .card { text-align: center; background: #1a1a1a; padding: 40px; border-radius: 16px; }
-  .card h1 { font-size: 24px; margin-bottom: 8px; }
-  .card p { color: #888; margin-bottom: 24px; }
-  .card img { border-radius: 12px; }
-  #status { margin-top: 16px; font-size: 14px; color: #69C9D0; }
-</style></head>
-<body>
-<div class="card">
-  <h1>Stage App</h1>
-  <p>Escaneie com o TikTok para conectar sua conta</p>
-  <img src="${qr_image}" width="300" height="300" />
-  <div id="status">Aguardando scan...</div>
-</div>
-<script>
-  const token = "${token}";
-  async function poll() {
-    try {
-      const r = await fetch("/api/qrcode/poll?token=" + token);
-      const d = await r.json();
-      const el = document.getElementById("status");
-      if (d.status === "confirmed") {
-        if (d.connected) {
-          el.textContent = "Conta conectada com sucesso! open_id: " + d.open_id;
-          el.style.color = "#25F4EE";
-        } else {
-          el.textContent = "Confirmado, mas token exchange falhou.";
-          el.style.color = "#ff4444";
-        }
-        return;
-      }
-      if (d.status === "scanned") { el.textContent = "QR escaneado! Confirme no app..."; }
-      if (d.status === "expired") { el.textContent = "QR expirou. Recarregue a pagina."; el.style.color="#ff4444"; return; }
-      setTimeout(poll, 2000);
-    } catch(e) { setTimeout(poll, 3000); }
-  }
-  poll();
-</script>
-</body></html>`);
-  } catch (err) {
-    res.status(500).send('Erro ao gerar QR code: ' + err.message);
-  }
-});
-
-// ════════════════════════════════════════════════════════
-//  2. POLL QR CODE STATUS
+//  POLL QR CODE STATUS
 // ════════════════════════════════════════════════════════
 app.get('/api/qrcode/poll', async (req, res) => {
   try {
@@ -223,16 +405,10 @@ app.get('/api/qrcode/poll', async (req, res) => {
 
     const raw = response.data;
     const data = raw.data || raw;
+    const result = { status: data.status || 'pending', client_ticket: data.client_ticket || null };
 
-    const result = {
-      status: data.status || 'pending',
-      client_ticket: data.client_ticket || null
-    };
-
-    // If confirmed, exchange code for tokens
     if (result.status === 'confirmed' && data.code) {
       console.log('[QR Poll] Code received, exchanging for tokens...');
-
       try {
         const tokenRes = await axios.post(
           `${TIKTOK_API}/v2/oauth/token/`,
@@ -244,15 +420,38 @@ app.get('/api/qrcode/poll', async (req, res) => {
           }).toString(),
           { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
         );
-
         const tokenData = (tokenRes.data.data || tokenRes.data);
-
         if (tokenData.access_token) {
           const openId = tokenData.open_id;
           await saveToken(openId, tokenData);
           console.log(`[Auth] Account connected: ${openId}`);
           result.connected = true;
           result.open_id = openId;
+
+          // If user is authenticated, link TikTok to their account
+          const authHeader = req.headers.authorization;
+          if (authHeader && authHeader.startsWith('Bearer ')) {
+            const jwtPayload = verifyJwt(authHeader.slice(7));
+            if (jwtPayload) {
+              // Fetch TikTok username
+              let tiktokUsername = '';
+              try {
+                const userRes = await axios.get(`${TIKTOK_API}/v2/user/info/`, {
+                  params: { fields: 'display_name,username,avatar_url' },
+                  headers: { 'Authorization': `Bearer ${tokenData.access_token}` }
+                });
+                const userData = userRes.data.data?.user || {};
+                tiktokUsername = userData.username || userData.display_name || '';
+              } catch (e) { /* silent */ }
+
+              await supabase.from('tiktok_connections').upsert({
+                user_id: jwtPayload.id,
+                open_id: openId,
+                tiktok_username: tiktokUsername,
+                connected_at: new Date().toISOString()
+              }, { onConflict: 'open_id' });
+            }
+          }
         }
       } catch (tokenErr) {
         console.error('[QR Poll] Token exchange error:', tokenErr.response?.data || tokenErr.message);
@@ -269,137 +468,57 @@ app.get('/api/qrcode/poll', async (req, res) => {
 });
 
 // ════════════════════════════════════════════════════════
-//  2b. OAUTH CALLBACK
+//  OAUTH CALLBACK
 // ════════════════════════════════════════════════════════
 app.get('/api/oauth/callback', async (req, res) => {
   const { code, error, error_description } = req.query;
-
-  if (error) {
-    return res.send(`<h1>Erro</h1><p>${error}: ${error_description}</p>`);
-  }
-  if (!code) {
-    return res.send('<h1>Erro</h1><p>Nenhum code recebido</p>');
-  }
+  if (error) return res.send(`<h1>Erro</h1><p>${error}: ${error_description}</p>`);
+  if (!code) return res.send('<h1>Erro</h1><p>Nenhum code recebido</p>');
 
   try {
     const tokenRes = await axios.post(
       `${TIKTOK_API}/v2/oauth/token/`,
       new URLSearchParams({
-        client_key: CLIENT_KEY,
-        client_secret: CLIENT_SECRET,
-        code: code,
-        grant_type: 'authorization_code'
+        client_key: CLIENT_KEY, client_secret: CLIENT_SECRET,
+        code, grant_type: 'authorization_code'
       }).toString(),
       { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
     );
-
     const tokenData = (tokenRes.data.data || tokenRes.data);
     if (!tokenData.access_token) {
       return res.send(`<h1>Erro no token</h1><pre>${JSON.stringify(tokenRes.data, null, 2)}</pre>`);
     }
-
     const openId = tokenData.open_id;
     await saveToken(openId, tokenData);
-
-    res.send(`<!DOCTYPE html><html><head><meta charset="utf-8">
-<style>body{font-family:system-ui;background:#0a0a0a;color:#fff;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0}
-.card{text-align:center;background:#1a1a1a;padding:40px;border-radius:16px}
-h1{color:#25F4EE}p{color:#888}</style></head>
-<body><div class="card">
-<h1>Conta Conectada!</h1>
-<p>open_id: ${openId}</p>
-<p>scopes: ${tokenData.scope}</p>
-</div></body></html>`);
-
+    res.redirect(`/?connected=${openId}`);
   } catch (err) {
     res.send(`<h1>Erro</h1><pre>${err.response?.data ? JSON.stringify(err.response.data, null, 2) : err.message}</pre>`);
   }
 });
 
 // ════════════════════════════════════════════════════════
-//  3. EXCHANGE AUTH CODE
+//  GET USER INFO (TikTok profile)
 // ════════════════════════════════════════════════════════
-app.post('/api/oauth/token', async (req, res) => {
-  try {
-    const { code } = req.body;
-    if (!code) return res.status(400).json({ error: 'Authorization code is required' });
-
-    const response = await axios.post(
-      `${TIKTOK_API}/v2/oauth/token/`,
-      new URLSearchParams({
-        client_key: CLIENT_KEY,
-        client_secret: CLIENT_SECRET,
-        code: code,
-        grant_type: 'authorization_code'
-      }).toString(),
-      { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
-    );
-
-    const tokenData = (response.data.data || response.data);
-    if (!tokenData.access_token) {
-      return res.status(400).json({ error: 'Token exchange failed', details: response.data });
-    }
-
-    const openId = tokenData.open_id;
-    await saveToken(openId, tokenData);
-
-    res.json({ success: true, open_id: openId, scope: tokenData.scope, expires_in: tokenData.expires_in });
-
-  } catch (err) {
-    res.status(500).json({ error: 'Token exchange failed', message: err.message });
-  }
-});
-
-// ════════════════════════════════════════════════════════
-//  4. REFRESH TOKEN
-// ════════════════════════════════════════════════════════
-app.post('/api/oauth/refresh', async (req, res) => {
-  try {
-    const { open_id } = req.body;
-    const refreshed = await refreshAccessToken(open_id);
-    if (!refreshed) return res.status(401).json({ error: 'Refresh failed' });
-    res.json({ success: true });
-  } catch (err) {
-    res.status(500).json({ error: 'Token refresh failed', message: err.message });
-  }
-});
-
-// ════════════════════════════════════════════════════════
-//  5. GET CONNECTED ACCOUNTS
-// ════════════════════════════════════════════════════════
-app.get('/api/accounts', async (req, res) => {
-  const { data, error } = await supabase.from('tokens').select('open_id, connected_at, scope, expires_at, refresh_expires_at');
-
-  if (error) return res.status(500).json({ error: 'DB error' });
-
-  const accounts = (data || []).map(row => ({
-    open_id: row.open_id,
-    connected_at: row.connected_at,
-    scope: row.scope,
-    token_valid: Date.now() < row.expires_at,
-    refresh_valid: Date.now() < row.refresh_expires_at
-  }));
-
-  res.json({ accounts });
-});
-
-// ════════════════════════════════════════════════════════
-//  6. GET USER INFO
-// ════════════════════════════════════════════════════════
-app.get('/api/user/:openId', async (req, res) => {
+app.get('/api/user/:openId', authMiddleware, async (req, res) => {
   try {
     const stored = await getValidToken(req.params.openId);
-    if (!stored) return res.status(401).json({ error: 'Account not connected or token expired' });
+    if (!stored) return res.status(401).json({ error: 'Conta TikTok não conectada ou token expirado' });
 
-    const response = await axios.get(
-      `${TIKTOK_API}/v2/user/info/`,
-      {
-        params: { fields: 'open_id,union_id,avatar_url,display_name,username,follower_count,following_count,likes_count,video_count,bio_description,profile_deep_link,is_verified' },
+    const [profileRes, statsRes] = await Promise.all([
+      axios.get(`${TIKTOK_API}/v2/user/info/`, {
+        params: { fields: 'open_id,union_id,avatar_url,display_name,username,bio_description' },
         headers: { 'Authorization': `Bearer ${stored.access_token}` }
-      }
-    );
+      }),
+      axios.get(`${TIKTOK_API}/v2/user/info/`, {
+        params: { fields: 'follower_count,following_count,likes_count,video_count' },
+        headers: { 'Authorization': `Bearer ${stored.access_token}` }
+      })
+    ]);
 
-    res.json(response.data);
+    const profile = profileRes.data.data?.user || {};
+    const stats = statsRes.data.data?.user || {};
+
+    res.json({ data: { user: { ...profile, ...stats } } });
 
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch user info', message: err.message });
@@ -407,39 +526,244 @@ app.get('/api/user/:openId', async (req, res) => {
 });
 
 // ════════════════════════════════════════════════════════
-//  6b. VIDEOS - List user's TikTok videos
+//  GET VIDEOS LIST
 // ════════════════════════════════════════════════════════
-app.get('/api/videos/:openId', async (req, res) => {
+app.get('/api/videos/:openId', authMiddleware, async (req, res) => {
   try {
     const stored = await getValidToken(req.params.openId);
-    if (!stored) return res.status(401).json({ error: 'Account not connected or token expired' });
+    if (!stored) return res.status(401).json({ error: 'Token expirado' });
 
-    const cursor = req.query.cursor || 0;
-    const max_count = req.query.max_count || 20;
+    const allVideos = [];
+    let cursor = null;
+    let hasMore = true;
+    let page = 0;
+    const maxPages = 5;
 
-    const response = await axios.post(
-      `${TIKTOK_API}/v2/video/list/`,
-      { max_count: parseInt(max_count), cursor: parseInt(cursor) },
-      {
-        headers: {
-          'Authorization': `Bearer ${stored.access_token}`,
-          'Content-Type': 'application/json'
-        },
-        params: { fields: 'id,title,video_description,duration,cover_image_url,share_url,view_count,like_count,comment_count,share_count,create_time' }
-      }
-    );
+    while (hasMore && page < maxPages) {
+      const body = { max_count: 20 };
+      if (cursor) body.cursor = cursor;
 
-    res.json(response.data);
+      const response = await axios.post(
+        `${TIKTOK_API}/v2/video/list/`,
+        body,
+        {
+          params: { fields: 'id,title,video_description,create_time,cover_image_url,share_url,view_count,like_count,comment_count,share_count,duration' },
+          headers: {
+            'Authorization': `Bearer ${stored.access_token}`,
+            'Content-Type': 'application/json'
+          }
+        }
+      );
+
+      const data = response.data.data || {};
+      const videos = data.videos || [];
+      allVideos.push(...videos);
+      cursor = data.cursor;
+      hasMore = data.has_more && videos.length > 0;
+      page++;
+    }
+
+    res.json({ data: { videos: allVideos, total: allVideos.length } });
 
   } catch (err) {
-    res.status(500).json({ error: 'Failed to fetch videos', message: err.message, details: err.response?.data });
+    res.status(500).json({ error: 'Failed to fetch videos', message: err.message });
   }
 });
 
 // ════════════════════════════════════════════════════════
-//  7. PROXY - Generic TikTok API proxy
+//  PROFILE ANALYSIS
 // ════════════════════════════════════════════════════════
-app.post('/api/proxy', async (req, res) => {
+app.get('/api/analysis/:openId', authMiddleware, async (req, res) => {
+  try {
+    // Check if user has PRO plan
+    if (req.user.plan !== 'pro') {
+      return res.status(403).json({ error: 'Recurso exclusivo do plano PRO', upgrade: true });
+    }
+
+    const stored = await getValidToken(req.params.openId);
+    if (!stored) return res.status(401).json({ error: 'Conta TikTok não conectada' });
+
+    // Fetch profile
+    const profileRes = await axios.get(`${TIKTOK_API}/v2/user/info/`, {
+      params: { fields: 'open_id,avatar_url,display_name,username,bio_description,follower_count,following_count,likes_count,video_count' },
+      headers: { 'Authorization': `Bearer ${stored.access_token}` }
+    });
+    const profile = profileRes.data.data?.user || {};
+
+    // Fetch videos for analysis
+    const allVideos = [];
+    let cursor = null;
+    let hasMore = true;
+    let page = 0;
+    while (hasMore && page < 5) {
+      const body = { max_count: 20 };
+      if (cursor) body.cursor = cursor;
+      const vRes = await axios.post(`${TIKTOK_API}/v2/video/list/`, body, {
+        params: { fields: 'id,title,create_time,view_count,like_count,comment_count,share_count,duration' },
+        headers: { 'Authorization': `Bearer ${stored.access_token}`, 'Content-Type': 'application/json' }
+      });
+      const vData = vRes.data.data || {};
+      allVideos.push(...(vData.videos || []));
+      cursor = vData.cursor;
+      hasMore = vData.has_more && (vData.videos || []).length > 0;
+      page++;
+    }
+
+    // Calculate metrics
+    const totalViews = allVideos.reduce((s, v) => s + (v.view_count || 0), 0);
+    const totalLikes = allVideos.reduce((s, v) => s + (v.like_count || 0), 0);
+    const totalComments = allVideos.reduce((s, v) => s + (v.comment_count || 0), 0);
+    const totalShares = allVideos.reduce((s, v) => s + (v.share_count || 0), 0);
+    const totalEngagement = totalLikes + totalComments + totalShares;
+
+    const avgViews = allVideos.length ? Math.round(totalViews / allVideos.length) : 0;
+    const avgLikes = allVideos.length ? Math.round(totalLikes / allVideos.length) : 0;
+    const avgComments = allVideos.length ? Math.round(totalComments / allVideos.length) : 0;
+    const avgShares = allVideos.length ? Math.round(totalShares / allVideos.length) : 0;
+
+    const engagementRate = totalViews > 0 ? ((totalEngagement / totalViews) * 100).toFixed(2) : 0;
+    const likeToViewRatio = totalViews > 0 ? ((totalLikes / totalViews) * 100).toFixed(2) : 0;
+    const commentToViewRatio = totalViews > 0 ? ((totalComments / totalViews) * 100).toFixed(4) : 0;
+
+    // Posting frequency
+    let postingFrequency = 'Sem dados';
+    if (allVideos.length >= 2) {
+      const timestamps = allVideos.map(v => v.create_time).filter(Boolean).sort();
+      if (timestamps.length >= 2) {
+        const first = timestamps[0];
+        const last = timestamps[timestamps.length - 1];
+        const daySpan = (last - first) / 86400;
+        if (daySpan > 0) {
+          const postsPerDay = timestamps.length / daySpan;
+          if (postsPerDay >= 1) postingFrequency = `${postsPerDay.toFixed(1)} videos/dia`;
+          else if (postsPerDay >= 1/7) postingFrequency = `${(postsPerDay * 7).toFixed(1)} videos/semana`;
+          else postingFrequency = `${(postsPerDay * 30).toFixed(1)} videos/mês`;
+        }
+      }
+    }
+
+    // Top performing videos
+    const topVideos = [...allVideos]
+      .sort((a, b) => (b.view_count || 0) - (a.view_count || 0))
+      .slice(0, 5)
+      .map(v => ({
+        id: v.id,
+        title: v.title || v.video_description || 'Sem titulo',
+        views: v.view_count,
+        likes: v.like_count,
+        comments: v.comment_count,
+        shares: v.share_count,
+        duration: v.duration,
+        engagement: v.view_count > 0
+          ? (((v.like_count + v.comment_count + v.share_count) / v.view_count) * 100).toFixed(2)
+          : 0
+      }));
+
+    // Worst performing videos
+    const worstVideos = [...allVideos]
+      .sort((a, b) => (a.view_count || 0) - (b.view_count || 0))
+      .slice(0, 5)
+      .map(v => ({
+        id: v.id,
+        title: v.title || v.video_description || 'Sem titulo',
+        views: v.view_count,
+        likes: v.like_count,
+        engagement: v.view_count > 0
+          ? (((v.like_count + v.comment_count + v.share_count) / v.view_count) * 100).toFixed(2)
+          : 0
+      }));
+
+    // Duration analysis
+    const durations = allVideos.map(v => v.duration).filter(Boolean);
+    const avgDuration = durations.length ? Math.round(durations.reduce((s, d) => s + d, 0) / durations.length) : 0;
+
+    // Score calculation (0-100)
+    let score = 0;
+    if (engagementRate >= 10) score += 30;
+    else if (engagementRate >= 5) score += 20;
+    else if (engagementRate >= 2) score += 10;
+    if (profile.follower_count >= 10000) score += 20;
+    else if (profile.follower_count >= 1000) score += 10;
+    else if (profile.follower_count >= 100) score += 5;
+    if (allVideos.length >= 50) score += 15;
+    else if (allVideos.length >= 20) score += 10;
+    else if (allVideos.length >= 5) score += 5;
+    if (avgViews >= 10000) score += 20;
+    else if (avgViews >= 1000) score += 10;
+    else if (avgViews >= 100) score += 5;
+    if (postingFrequency.includes('dia')) score += 15;
+    else if (postingFrequency.includes('semana')) score += 10;
+    else score += 5;
+
+    score = Math.min(score, 100);
+
+    res.json({
+      profile: {
+        display_name: profile.display_name,
+        username: profile.username,
+        avatar_url: profile.avatar_url,
+        bio: profile.bio_description,
+        followers: profile.follower_count,
+        following: profile.following_count,
+        total_likes: profile.likes_count,
+        total_videos: profile.video_count
+      },
+      metrics: {
+        score,
+        engagement_rate: parseFloat(engagementRate),
+        like_to_view_ratio: parseFloat(likeToViewRatio),
+        comment_to_view_ratio: parseFloat(commentToViewRatio),
+        avg_views: avgViews,
+        avg_likes: avgLikes,
+        avg_comments: avgComments,
+        avg_shares: avgShares,
+        total_views: totalViews,
+        total_engagement: totalEngagement,
+        posting_frequency: postingFrequency,
+        avg_duration: avgDuration,
+        videos_analyzed: allVideos.length
+      },
+      top_videos: topVideos,
+      worst_videos: worstVideos,
+      analyzed_at: new Date().toISOString()
+    });
+
+  } catch (err) {
+    console.error('[Analysis] Error:', err.message);
+    res.status(500).json({ error: 'Erro na análise', message: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════
+//  CONNECTED ACCOUNTS
+// ════════════════════════════════════════════════════════
+app.get('/api/accounts', authMiddleware, async (req, res) => {
+  const { data: connections } = await supabase.from('tiktok_connections')
+    .select('open_id, tiktok_username, connected_at')
+    .eq('user_id', req.user.id);
+
+  if (!connections || connections.length === 0) {
+    return res.json({ accounts: [] });
+  }
+
+  const accounts = [];
+  for (const conn of connections) {
+    const tokenData = await getToken(conn.open_id);
+    accounts.push({
+      open_id: conn.open_id,
+      username: conn.tiktok_username,
+      connected_at: conn.connected_at,
+      token_valid: tokenData ? Date.now() < tokenData.expires_at : false
+    });
+  }
+
+  res.json({ accounts });
+});
+
+// ════════════════════════════════════════════════════════
+//  GENERIC PROXY
+// ════════════════════════════════════════════════════════
+app.post('/api/proxy', authMiddleware, async (req, res) => {
   try {
     const { open_id, method = 'GET', path, params, data } = req.body;
     if (!open_id || !path) return res.status(400).json({ error: 'open_id and path are required' });
@@ -467,10 +791,10 @@ app.post('/api/proxy', async (req, res) => {
   }
 });
 
-// ── Start (only when running directly, not on Vercel) ──
+// ── Start ──────────────────────────────────────────────
 if (process.env.VERCEL !== '1') {
   app.listen(PORT, () => {
-    console.log(`\n  Stage App Backend v2.0.0`);
+    console.log(`\n  Stage App Backend v3.0.0 (MVP)`);
     console.log(`  Server:  http://localhost:${PORT}`);
     console.log(`  Config:  ${CLIENT_KEY ? 'Keys loaded' : 'Missing .env'}`);
     console.log(`  Supabase: ${process.env.SUPABASE_URL ? 'Connected' : 'Missing'}\n`);
