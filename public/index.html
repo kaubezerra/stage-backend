@@ -341,6 +341,7 @@ a { color:var(--accent); text-decoration:none; }
 }
 .detail-stat-label { font-size:11px; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.5px; }
 .detail-stat-num { font-size:18px; font-weight:700; margin-top:4px; }
+.detail-stat-sub { font-size:11px; color:var(--text-secondary); margin-top:2px; }
 .detail-section { margin-bottom:24px; }
 .detail-section h4 { font-size:14px; font-weight:600; margin-bottom:12px; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.5px; }
 .detail-list { display:grid; gap:8px; }
@@ -349,6 +350,27 @@ a { color:var(--accent); text-decoration:none; }
   display:flex; align-items:center; gap:12px;
 }
 .detail-list-item img { width:40px; height:40px; border-radius:var(--radius-sm); object-fit:cover; }
+.detail-tabs { display:flex; gap:4px; margin-bottom:16px; overflow-x:auto; }
+.detail-tab {
+  padding:8px 16px; border-radius:var(--radius-sm); font-size:13px; font-weight:500;
+  background:var(--bg); color:var(--text-secondary); cursor:pointer; border:none; white-space:nowrap;
+}
+.detail-tab.active { background:var(--accent); color:#fff; }
+.detail-tab-content { display:none; }
+.detail-tab-content.active { display:block; }
+.dist-bar { display:flex; height:24px; border-radius:6px; overflow:hidden; margin:8px 0; }
+.dist-bar div { display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:600; color:#fff; min-width:2px; }
+.dist-legend { display:flex; flex-wrap:wrap; gap:12px; font-size:12px; color:var(--text-secondary); }
+.dist-legend span::before { content:''; display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:middle; }
+.detail-info-row { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border); font-size:13px; }
+.detail-info-row:last-child { border-bottom:none; }
+.detail-info-label { color:var(--text-secondary); }
+.detail-info-value { font-weight:600; }
+.detail-badge { display:inline-block; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:600; }
+.detail-badge.green { background:rgba(16,185,129,.15); color:var(--green); }
+.detail-badge.red { background:rgba(239,68,68,.15); color:var(--red); }
+.detail-badge.blue { background:rgba(59,130,246,.15); color:var(--blue); }
+.detail-badge.yellow { background:rgba(245,158,11,.15); color:var(--yellow); }
 
 /* Empty state */
 .empty-state {
@@ -1408,6 +1430,33 @@ async function searchTrendingProducts() {
   } catch(e) { ld.style.display = 'none'; el.innerHTML = '<div class="empty-state"><p>Erro: '+esc(e.message)+'</p></div>'; }
 }
 
+function distBar(items) {
+  const total = items.reduce((s,i)=>s+(i.v||0),0);
+  if (!total) return '';
+  const colors = ['#7c3aed','#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4'];
+  return `<div class="dist-bar">${items.map((it,i)=>{
+    const pct = ((it.v/total)*100).toFixed(1);
+    return pct > 0 ? `<div style="width:${pct}%;background:${colors[i%colors.length]}" title="${esc(it.n)}: ${pct}%">${pct>8?pct+'%':''}</div>` : '';
+  }).join('')}</div><div class="dist-legend">${items.map((it,i)=>
+    `<span style="--c:${colors[i%colors.length]}"><span style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle;background:${colors[i%colors.length]}"></span>${esc(it.n)} ${((it.v/total)*100).toFixed(1)}%</span>`
+  ).join('')}</div>`;
+}
+
+function infoRows(pairs) {
+  return pairs.filter(p=>p[1]!=null&&p[1]!==''&&p[1]!==undefined).map(p=>
+    `<div class="detail-info-row"><span class="detail-info-label">${esc(p[0])}</span><span class="detail-info-value">${p[1]}</span></div>`
+  ).join('');
+}
+
+function tabSystem(tabs) {
+  const id = 'dt'+Date.now();
+  return `<div class="detail-tabs">${tabs.map((t,i)=>
+    `<button class="detail-tab${i===0?' active':''}" onclick="document.querySelectorAll('#${id} .detail-tab-content').forEach(e=>e.classList.remove('active'));document.getElementById('${id}-${i}').classList.add('active');this.parentElement.querySelectorAll('.detail-tab').forEach(b=>b.classList.remove('active'));this.classList.add('active')">${esc(t.label)}</button>`
+  ).join('')}</div><div id="${id}">${tabs.map((t,i)=>
+    `<div id="${id}-${i}" class="detail-tab-content${i===0?' active':''}">${t.html}</div>`
+  ).join('')}</div>`;
+}
+
 async function openProductDetail(id) {
   if (!id) return;
   const body = document.getElementById('detail-body');
@@ -1415,38 +1464,83 @@ async function openProductDetail(id) {
   document.getElementById('detail-modal').classList.add('show');
   try {
     const r = await apiFetch('/api/product-detail/'+encodeURIComponent(id));
-    const d = r.detail || r.data || {};
-    const ov = r.overview || {};
-    const creators = r.creators?.list || r.creators || [];
-    const videos = r.videos?.list || r.videos || [];
+    const d = r.data?.info || {};
+    const ov = r.data?.overview || {};
+    const creators = r.data?.creators?.list || r.data?.creators || [];
+    const videos = r.data?.videos?.list || r.data?.videos || [];
+
+    // Overview stats
+    const ads = ov.ads_distribution || {};
+    const channel = ov.channel_distribution || {};
+    const content = ov.content_distribution || {};
+
+    const overviewHtml = `
+      <div class="detail-stats-grid">
+        <div class="detail-stat-card"><div class="detail-stat-label">Vendas Total</div><div class="detail-stat-num" style="color:var(--green)">${fmtNum(ov.total_sales || d.sales_count || d.volume)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Faturamento</div><div class="detail-stat-num" style="color:var(--blue)">${fmtMoney(ov.total_revenue || d.revenue || d.gmv)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Preco</div><div class="detail-stat-num">${fmtMoney(d.price || d.current_price || d.min_price)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Avaliacao</div><div class="detail-stat-num" style="color:var(--yellow)">${d.rating || d.star || '-'} ★</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Creators</div><div class="detail-stat-num">${fmtNum(ov.creator_count || d.creator_count)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Videos</div><div class="detail-stat-num">${fmtNum(ov.video_count || d.video_count)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Comissao</div><div class="detail-stat-num" style="color:var(--accent)">${d.commission_rate ? d.commission_rate+'%' : (d.commission ? d.commission+'%' : '-')}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Reviews</div><div class="detail-stat-num">${fmtNum(d.review_count || d.reviews)}</div></div>
+      </div>
+      ${infoRows([
+        ['Loja', d.shop_name],
+        ['Categoria', d.category_name],
+        ['Lancamento', d.first_seen || d.create_time || d.publish_time],
+        ['Preco Min/Max', d.min_price && d.max_price ? fmtMoney(d.min_price)+' ~ '+fmtMoney(d.max_price) : null],
+        ['SKUs', d.sku_count],
+        ['Pais', d.country || 'BR']
+      ])}
+    `;
+
+    const channelHtml = `
+      <div class="detail-section"><h4>Ads vs Organico</h4>${distBar([
+        {n:'Ads', v:ads.ads_ratio||ads.ads||0}, {n:'Organico', v:ads.organic_ratio||ads.organic||(100-(ads.ads_ratio||ads.ads||0))}
+      ])}</div>
+      <div class="detail-section"><h4>Distribuicao de Canal</h4>${distBar([
+        {n:'Creator', v:channel.creator||channel.creator_ratio||0},
+        {n:'Loja', v:channel.shop||channel.shop_ratio||0},
+        {n:'Product Card', v:channel.product_card||channel.card_ratio||0}
+      ])}</div>
+      <div class="detail-section"><h4>Tipo de Conteudo</h4>${distBar([
+        {n:'Video Curto', v:content.short_video||content.video_ratio||0},
+        {n:'Live', v:content.live||content.live_ratio||0},
+        {n:'Product Card', v:content.product_card||content.card_ratio||0}
+      ])}</div>
+    `;
+
+    const creatorsHtml = creators.length ? `<div class="detail-list">${creators.slice(0,10).map(c => `
+      <div class="detail-list-item" style="cursor:pointer" onclick="closeDetail();openCreatorDetail('${esc(c.uid||c.user_id||'')}')">
+        <img src="${esc(c.avatar || c.avatar_url || '')}" onerror="this.style.display='none'" alt="">
+        <div style="flex:1"><div style="font-weight:600;font-size:13px">${esc(c.nickname || c.name || '')}</div>
+        <div style="font-size:12px;color:var(--text-secondary)">Vendas: ${fmtNum(c.sales_count || c.volume)} · GMV: ${fmtMoney(c.revenue || c.gmv)} · Seguidores: ${fmtNum(c.follower_count||c.followers)}</div></div>
+      </div>
+    `).join('')}</div>` : '<div class="empty-state"><p>Sem dados de creators</p></div>';
+
+    const videosHtml = videos.length ? `<div class="detail-list">${videos.slice(0,10).map(v => `
+      <div class="detail-list-item" style="cursor:pointer" onclick="closeDetail();openVideoDetail('${esc(v.video_id||v.id||'')}')">
+        <img src="${esc(v.cover || v.cover_url || '')}" onerror="this.style.display='none'" alt="" style="border-radius:var(--radius-sm)">
+        <div style="flex:1"><div style="font-weight:600;font-size:13px">${esc(v.title || 'Video')}</div>
+        <div style="font-size:12px;color:var(--text-secondary)">Views: ${fmtNum(v.views || v.play_count)} · Likes: ${fmtNum(v.likes||v.digg_count)} · Vendas: ${fmtNum(v.sales_count || v.volume)} · GMV: ${fmtMoney(v.gmv||v.revenue)}</div></div>
+      </div>
+    `).join('')}</div>` : '<div class="empty-state"><p>Sem videos</p></div>';
+
     body.innerHTML = `
       <div class="detail-header">
         <img class="detail-avatar" style="border-radius:var(--radius-sm)" src="${esc(d.image_url || d.cover || '')}" onerror="this.style.display='none'" alt="">
         <div>
           <div class="detail-title">${esc(d.title || d.product_name || 'Produto')}</div>
-          <div class="detail-subtitle">${esc(d.shop_name || '')} · ${esc(d.category_name || '')}</div>
+          <div class="detail-subtitle">${esc(d.shop_name || '')} · ${esc(d.category_name || '')}${d.commission_rate ? ` · Comissao: ${d.commission_rate}%` : ''}</div>
         </div>
       </div>
-      <div class="detail-stats-grid">
-        <div class="detail-stat-card"><div class="detail-stat-label">Vendas Total</div><div class="detail-stat-num" style="color:var(--green)">${fmtNum(d.sales_count || ov.total_sales || d.volume)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Faturamento</div><div class="detail-stat-num" style="color:var(--blue)">${fmtMoney(d.revenue || ov.total_revenue || d.gmv)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Preco</div><div class="detail-stat-num">${fmtMoney(d.price || d.current_price)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Avaliacao</div><div class="detail-stat-num" style="color:var(--yellow)">${d.rating || d.star || '-'} ★</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Creators</div><div class="detail-stat-num">${fmtNum(d.creator_count || ov.creator_count)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Videos</div><div class="detail-stat-num">${fmtNum(d.video_count || ov.video_count)}</div></div>
-      </div>
-      ${creators.length ? `<div class="detail-section"><h4>Top Creators</h4><div class="detail-list">${creators.slice(0,5).map(c => `
-        <div class="detail-list-item">
-          <img src="${esc(c.avatar || c.avatar_url || '')}" onerror="this.style.display='none'" alt="">
-          <div><div style="font-weight:600;font-size:13px">${esc(c.nickname || c.name || '')}</div><div style="font-size:12px;color:var(--text-secondary)">Vendas: ${fmtNum(c.sales_count || c.volume)} · GMV: ${fmtMoney(c.revenue || c.gmv)}</div></div>
-        </div>
-      `).join('')}</div></div>` : ''}
-      ${videos.length ? `<div class="detail-section"><h4>Videos Relacionados</h4><div class="detail-list">${videos.slice(0,5).map(v => `
-        <div class="detail-list-item">
-          <img src="${esc(v.cover || v.cover_url || '')}" onerror="this.style.display='none'" alt="">
-          <div><div style="font-weight:600;font-size:13px">${esc(v.title || 'Video')}</div><div style="font-size:12px;color:var(--text-secondary)">Views: ${fmtNum(v.views || v.play_count)} · Vendas: ${fmtNum(v.sales_count || v.volume)}</div></div>
-        </div>
-      `).join('')}</div></div>` : ''}
+      ${tabSystem([
+        {label:'Visao Geral', html:overviewHtml},
+        {label:'Canais', html:channelHtml},
+        {label:'Creators ('+creators.length+')', html:creatorsHtml},
+        {label:'Videos ('+videos.length+')', html:videosHtml}
+      ])}
     `;
   } catch(e) { body.innerHTML = '<div class="empty-state"><p>Erro: '+esc(e.message)+'</p></div>'; }
 }
@@ -1519,18 +1613,13 @@ async function openCreatorDetail(uid) {
   document.getElementById('detail-modal').classList.add('show');
   try {
     const r = await apiFetch('/api/creator-detail/'+encodeURIComponent(uid));
-    const p = r.profile || r.data || {};
-    const products = r.products?.list || r.products || [];
-    const videos = r.videos?.list || r.videos || [];
-    const trends = r.trends || {};
-    body.innerHTML = `
-      <div class="detail-header">
-        <img class="detail-avatar" src="${esc(p.avatar || p.avatar_url || '')}" onerror="this.style.display='none'" alt="">
-        <div>
-          <div class="detail-title">${esc(p.nickname || p.name || 'Creator')}</div>
-          <div class="detail-subtitle">@${esc(p.unique_id || p.handle || '')} · ${esc(p.country || '')}</div>
-        </div>
-      </div>
+    const p = r.data?.profile || {};
+    const products = r.data?.products?.list || r.data?.products || [];
+    const videoAn = r.data?.videoAnalysis?.list || r.data?.videoAnalysis || [];
+    const trends = r.data?.trends || {};
+    const cargo = r.data?.cargo || {};
+
+    const overviewHtml = `
       <div class="detail-stats-grid">
         <div class="detail-stat-card"><div class="detail-stat-label">Seguidores</div><div class="detail-stat-num">${fmtNum(p.follower_count || p.followers)}</div></div>
         <div class="detail-stat-card"><div class="detail-stat-label">GMV Total</div><div class="detail-stat-num" style="color:var(--green)">${fmtMoney(p.gmv || p.revenue || p.total_gmv)}</div></div>
@@ -1538,13 +1627,64 @@ async function openCreatorDetail(uid) {
         <div class="detail-stat-card"><div class="detail-stat-label">Produtos</div><div class="detail-stat-num">${fmtNum(p.product_count)}</div></div>
         <div class="detail-stat-card"><div class="detail-stat-label">Videos</div><div class="detail-stat-num">${fmtNum(p.video_count)}</div></div>
         <div class="detail-stat-card"><div class="detail-stat-label">Preco Medio</div><div class="detail-stat-num">${fmtMoney(p.avg_price)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Likes</div><div class="detail-stat-num">${fmtNum(p.likes || p.digg_count || p.total_likes)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Eng. Rate</div><div class="detail-stat-num" style="color:var(--accent)">${p.engagement_rate ? p.engagement_rate+'%' : (p.er ? p.er+'%' : '-')}</div></div>
       </div>
-      ${products.length ? `<div class="detail-section"><h4>Top Produtos</h4><div class="detail-list">${products.slice(0,5).map(pr => `
-        <div class="detail-list-item">
-          <img src="${esc(pr.image_url || pr.cover || '')}" onerror="this.style.display='none'" alt="">
-          <div><div style="font-weight:600;font-size:13px">${esc(pr.title || pr.product_name || '')}</div><div style="font-size:12px;color:var(--text-secondary)">Vendas: ${fmtNum(pr.sales_count || pr.volume)} · ${fmtMoney(pr.price || pr.revenue)}</div></div>
+      ${infoRows([
+        ['Handle', p.unique_id ? '@'+p.unique_id : null],
+        ['Pais', p.country],
+        ['Bio', p.bio || p.signature],
+        ['Categorias', p.category_name || (p.categories||[]).map(c=>c.name||c).join(', ') || null],
+        ['Lojas vinculadas', p.shop_count],
+        ['Lives', p.live_count]
+      ])}
+    `;
+
+    // Cargo summary
+    const cargoHtml = cargo && Object.keys(cargo).length ? `
+      <div class="detail-stats-grid">
+        <div class="detail-stat-card"><div class="detail-stat-label">Total Encomendas</div><div class="detail-stat-num">${fmtNum(cargo.total_orders || cargo.order_count)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Amostras Enviadas</div><div class="detail-stat-num">${fmtNum(cargo.sample_count || cargo.samples)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Taxa Aceite</div><div class="detail-stat-num" style="color:var(--green)">${cargo.acceptance_rate ? cargo.acceptance_rate+'%' : '-'}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Tempo Resposta</div><div class="detail-stat-num">${cargo.avg_response_time || cargo.response_time || '-'}</div></div>
+      </div>
+      ${infoRows([
+        ['Taxa de Cancelamento', cargo.cancellation_rate ? cargo.cancellation_rate+'%' : null],
+        ['Produtos Promovidos', cargo.promoted_products || cargo.product_count],
+        ['Status', cargo.status || cargo.cooperation_status]
+      ])}
+    ` : '<div class="empty-state"><p>Sem dados de cargo/amostra</p></div>';
+
+    const productsHtml = products.length ? `<div class="detail-list">${products.slice(0,10).map(pr => `
+      <div class="detail-list-item" style="cursor:pointer" onclick="closeDetail();openProductDetail('${esc(pr.product_id||pr.id||'')}')">
+        <img src="${esc(pr.image_url || pr.cover || '')}" onerror="this.style.display='none'" alt="">
+        <div style="flex:1"><div style="font-weight:600;font-size:13px">${esc(pr.title || pr.product_name || '')}</div>
+        <div style="font-size:12px;color:var(--text-secondary)">Vendas: ${fmtNum(pr.sales_count || pr.volume)} · ${fmtMoney(pr.price)} · Comissao: ${pr.commission_rate||'-'}%</div></div>
+      </div>
+    `).join('')}</div>` : '<div class="empty-state"><p>Sem produtos</p></div>';
+
+    const videosHtml = videoAn.length ? `<div class="detail-list">${videoAn.slice(0,10).map(v => `
+      <div class="detail-list-item" style="cursor:pointer" onclick="closeDetail();openVideoDetail('${esc(v.video_id||v.id||'')}')">
+        <img src="${esc(v.cover || v.cover_url || '')}" onerror="this.style.display='none'" alt="" style="border-radius:var(--radius-sm)">
+        <div style="flex:1"><div style="font-weight:600;font-size:13px">${esc(v.title || 'Video')}</div>
+        <div style="font-size:12px;color:var(--text-secondary)">Views: ${fmtNum(v.views||v.play_count)} · Likes: ${fmtNum(v.likes||v.digg_count)} · Vendas: ${fmtNum(v.sales_count||v.volume)} · GMV: ${fmtMoney(v.gmv||v.revenue)}</div></div>
+      </div>
+    `).join('')}</div>` : '<div class="empty-state"><p>Sem videos</p></div>';
+
+    body.innerHTML = `
+      <div class="detail-header">
+        <img class="detail-avatar" src="${esc(p.avatar || p.avatar_url || '')}" onerror="this.style.display='none'" alt="">
+        <div>
+          <div class="detail-title">${esc(p.nickname || p.name || 'Creator')}</div>
+          <div class="detail-subtitle">@${esc(p.unique_id || p.handle || '')} · ${esc(p.country || '')} · ${fmtNum(p.follower_count||p.followers)} seguidores</div>
         </div>
-      `).join('')}</div></div>` : ''}
+      </div>
+      ${tabSystem([
+        {label:'Visao Geral', html:overviewHtml},
+        {label:'Produtos ('+products.length+')', html:productsHtml},
+        {label:'Videos ('+videoAn.length+')', html:videosHtml},
+        {label:'Cargo/Amostras', html:cargoHtml}
+      ])}
     `;
   } catch(e) { body.innerHTML = '<div class="empty-state"><p>Erro: '+esc(e.message)+'</p></div>'; }
 }
@@ -1617,31 +1757,87 @@ async function openShopDetail(id) {
   document.getElementById('detail-modal').classList.add('show');
   try {
     const r = await apiFetch('/api/shop-detail/'+encodeURIComponent(id));
-    const info = r.info || r.data || {};
-    const products = r.products?.list || r.products || [];
-    const sales = r.sales || {};
+    const info = r.data?.info || {};
+    const products = r.data?.products?.list || r.data?.products || [];
+    const sales = r.data?.sales || {};
+    const creators = r.data?.creators?.list || r.data?.creators || [];
+    const trends = r.data?.trends || {};
+
+    const ads = sales.ads_distribution || {};
+    const channel = sales.channel_distribution || {};
+    const content = sales.content_distribution || {};
+
+    const overviewHtml = `
+      <div class="detail-stats-grid">
+        <div class="detail-stat-card"><div class="detail-stat-label">Produtos</div><div class="detail-stat-num">${fmtNum(info.product_count)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">GMV Total</div><div class="detail-stat-num" style="color:var(--green)">${fmtMoney(info.gmv || sales.total_gmv || sales.gmv)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Vendas</div><div class="detail-stat-num" style="color:var(--blue)">${fmtNum(info.sales_count || sales.total_sales || sales.volume)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Avaliacao</div><div class="detail-stat-num" style="color:var(--yellow)">${info.rating || info.star || '-'} ★</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Creators</div><div class="detail-stat-num">${fmtNum(info.creator_count)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Preco Medio</div><div class="detail-stat-num">${fmtMoney(info.avg_price)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Videos</div><div class="detail-stat-num">${fmtNum(info.video_count)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Lives</div><div class="detail-stat-num">${fmtNum(info.live_count)}</div></div>
+      </div>
+      ${infoRows([
+        ['Pais', info.country],
+        ['Categoria', info.category_name],
+        ['Reviews', fmtNum(info.review_count)],
+        ['Taxa Satisfacao', info.satisfaction_rate ? info.satisfaction_rate+'%' : null]
+      ])}
+    `;
+
+    const salesHtml = `
+      <div class="detail-stats-grid">
+        <div class="detail-stat-card"><div class="detail-stat-label">GMV Periodo</div><div class="detail-stat-num" style="color:var(--green)">${fmtMoney(sales.gmv || sales.total_gmv)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Vendas Periodo</div><div class="detail-stat-num" style="color:var(--blue)">${fmtNum(sales.volume || sales.total_sales)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Ticket Medio</div><div class="detail-stat-num">${fmtMoney(sales.avg_price || sales.avg_order_value)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Crescimento</div><div class="detail-stat-num" style="color:${(sales.growth_rate||0)>=0?'var(--green)':'var(--red)'}">${sales.growth_rate ? sales.growth_rate+'%' : '-'}</div></div>
+      </div>
+      <div class="detail-section"><h4>Ads vs Organico</h4>${distBar([
+        {n:'Ads', v:ads.ads_ratio||ads.ads||0}, {n:'Organico', v:ads.organic_ratio||ads.organic||(100-(ads.ads_ratio||ads.ads||0))}
+      ])}</div>
+      <div class="detail-section"><h4>Canal</h4>${distBar([
+        {n:'Creator', v:channel.creator||channel.creator_ratio||0},
+        {n:'Loja', v:channel.shop||channel.shop_ratio||0},
+        {n:'Product Card', v:channel.product_card||channel.card_ratio||0}
+      ])}</div>
+      <div class="detail-section"><h4>Conteudo</h4>${distBar([
+        {n:'Video', v:content.short_video||content.video_ratio||0},
+        {n:'Live', v:content.live||content.live_ratio||0},
+        {n:'Card', v:content.product_card||content.card_ratio||0}
+      ])}</div>
+    `;
+
+    const productsHtml = products.length ? `<div class="detail-list">${products.slice(0,10).map(pr => `
+      <div class="detail-list-item" style="cursor:pointer" onclick="closeDetail();openProductDetail('${esc(pr.product_id || pr.id || '')}')">
+        <img src="${esc(pr.image_url || pr.cover || '')}" onerror="this.style.display='none'" alt="">
+        <div style="flex:1"><div style="font-weight:600;font-size:13px">${esc(pr.title || pr.product_name || '')}</div>
+        <div style="font-size:12px;color:var(--text-secondary)">Vendas: ${fmtNum(pr.sales_count||pr.volume)} · ${fmtMoney(pr.price)} · GMV: ${fmtMoney(pr.gmv||pr.revenue)}</div></div>
+      </div>
+    `).join('')}</div>` : '<div class="empty-state"><p>Sem produtos</p></div>';
+
+    const creatorsHtml = creators.length ? `<div class="detail-list">${creators.slice(0,10).map(c => `
+      <div class="detail-list-item" style="cursor:pointer" onclick="closeDetail();openCreatorDetail('${esc(c.uid||c.user_id||'')}')">
+        <img src="${esc(c.avatar || c.avatar_url || '')}" onerror="this.style.display='none'" alt="">
+        <div style="flex:1"><div style="font-weight:600;font-size:13px">${esc(c.nickname || c.name || '')}</div>
+        <div style="font-size:12px;color:var(--text-secondary)">Seguidores: ${fmtNum(c.follower_count||c.followers)} · Vendas: ${fmtNum(c.sales_count||c.volume)} · GMV: ${fmtMoney(c.gmv||c.revenue)}</div></div>
+      </div>
+    `).join('')}</div>` : '<div class="empty-state"><p>Sem creators</p></div>';
+
     body.innerHTML = `
       <div class="detail-header">
         <img class="detail-avatar" src="${esc(info.logo || info.avatar || '')}" onerror="this.style.display='none'" alt="">
         <div>
           <div class="detail-title">${esc(info.shop_name || info.name || 'Loja')}</div>
-          <div class="detail-subtitle">${esc(info.category_name || '')} · ${esc(info.country || '')}</div>
+          <div class="detail-subtitle">${esc(info.category_name || '')} · ${esc(info.country || '')} · ${info.rating||'-'} ★</div>
         </div>
       </div>
-      <div class="detail-stats-grid">
-        <div class="detail-stat-card"><div class="detail-stat-label">Produtos</div><div class="detail-stat-num">${fmtNum(info.product_count)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">GMV Total</div><div class="detail-stat-num" style="color:var(--green)">${fmtMoney(info.gmv || sales.total_gmv)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Vendas</div><div class="detail-stat-num" style="color:var(--blue)">${fmtNum(info.sales_count || sales.total_sales)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Avaliacao</div><div class="detail-stat-num" style="color:var(--yellow)">${info.rating || info.star || '-'} ★</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Creators</div><div class="detail-stat-num">${fmtNum(info.creator_count)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Preco Medio</div><div class="detail-stat-num">${fmtMoney(info.avg_price)}</div></div>
-      </div>
-      ${products.length ? `<div class="detail-section"><h4>Produtos da Loja</h4><div class="detail-list">${products.slice(0,8).map(pr => `
-        <div class="detail-list-item" style="cursor:pointer" onclick="closeDetail();openProductDetail('${esc(pr.product_id || pr.id || '')}')">
-          <img src="${esc(pr.image_url || pr.cover || '')}" onerror="this.style.display='none'" alt="">
-          <div><div style="font-weight:600;font-size:13px">${esc(pr.title || pr.product_name || '')}</div><div style="font-size:12px;color:var(--text-secondary)">Vendas: ${fmtNum(pr.sales_count)} · ${fmtMoney(pr.price)}</div></div>
-        </div>
-      `).join('')}</div></div>` : ''}
+      ${tabSystem([
+        {label:'Visao Geral', html:overviewHtml},
+        {label:'Vendas/Canais', html:salesHtml},
+        {label:'Produtos ('+products.length+')', html:productsHtml},
+        {label:'Creators ('+creators.length+')', html:creatorsHtml}
+      ])}
     `;
   } catch(e) { body.innerHTML = '<div class="empty-state"><p>Erro: '+esc(e.message)+'</p></div>'; }
 }
@@ -1723,9 +1919,54 @@ async function openVideoDetail(id) {
   document.getElementById('detail-modal').classList.add('show');
   try {
     const r = await apiFetch('/api/video-detail/'+encodeURIComponent(id));
-    const d = r.detail || r.data || {};
-    const script = r.script || {};
-    const trends = r.trends || {};
+    const d = r.data?.detail || {};
+    const script = r.data?.script || {};
+    const trends = r.data?.trends || {};
+
+    const engRate = d.play_count ? (((d.digg_count||0)+(d.comment_count||0)+(d.share_count||0))/d.play_count*100).toFixed(2)+'%' : '-';
+
+    const overviewHtml = `
+      <div class="detail-stats-grid">
+        <div class="detail-stat-card"><div class="detail-stat-label">Views</div><div class="detail-stat-num">${fmtNum(d.views || d.play_count)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Likes</div><div class="detail-stat-num" style="color:var(--green)">${fmtNum(d.likes || d.digg_count)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Comentarios</div><div class="detail-stat-num">${fmtNum(d.comments || d.comment_count)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Shares</div><div class="detail-stat-num">${fmtNum(d.shares || d.share_count)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Vendas</div><div class="detail-stat-num" style="color:var(--blue)">${fmtNum(d.sales_count || d.volume)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">GMV</div><div class="detail-stat-num" style="color:var(--yellow)">${fmtMoney(d.gmv || d.revenue)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Engagement</div><div class="detail-stat-num">${engRate}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Saves</div><div class="detail-stat-num">${fmtNum(d.collect_count || d.saves)}</div></div>
+      </div>
+      ${infoRows([
+        ['Autor', d.author_name || d.nickname],
+        ['Publicado', d.publish_time || d.create_time],
+        ['Duracao', d.duration ? d.duration+'s' : null],
+        ['Hashtags', (d.hashtags||[]).map(h=>'#'+h).join(' ') || null],
+        ['Produto', d.product_name || d.product_title],
+        ['Preco Produto', d.product_price ? fmtMoney(d.product_price) : null],
+        ['Vendas Produto', d.product_sales ? fmtNum(d.product_sales) : null],
+        ['Comissao', d.commission_rate ? d.commission_rate+'%' : null],
+        ['Tipo', d.is_ad ? 'Anuncio (Ads)' : 'Organico']
+      ])}
+    `;
+
+    const scriptText = script.script_text || script.content || '';
+    const scriptHtml = scriptText ? `
+      <div style="background:var(--bg);border-radius:var(--radius-sm);padding:16px;font-size:13px;line-height:1.6;white-space:pre-wrap">${esc(scriptText)}</div>
+      ${script.hook ? `<div style="margin-top:12px">${infoRows([
+        ['Hook', script.hook],
+        ['CTA', script.cta],
+        ['Duracao Script', script.duration ? script.duration+'s' : null]
+      ])}</div>` : ''}
+    ` : '<div class="empty-state"><p>Script nao disponivel</p></div>';
+
+    const trendsList = trends.list || trends.data || [];
+    const trendsHtml = trendsList.length ? `
+      <div style="overflow-x:auto"><table style="width:100%;font-size:12px;border-collapse:collapse">
+        <tr style="border-bottom:1px solid var(--border)">${Object.keys(trendsList[0]).slice(0,6).map(k=>`<th style="padding:8px;text-align:left;color:var(--text-secondary)">${esc(k)}</th>`).join('')}</tr>
+        ${trendsList.slice(0,14).map(row=>`<tr style="border-bottom:1px solid var(--border)">${Object.values(row).slice(0,6).map(v=>`<td style="padding:8px">${typeof v==='number'?fmtNum(v):esc(String(v||''))}</td>`).join('')}</tr>`).join('')}
+      </table></div>
+    ` : '<div class="empty-state"><p>Sem dados de tendencia</p></div>';
+
     body.innerHTML = `
       <div class="detail-header">
         <img class="detail-avatar" style="border-radius:var(--radius-sm)" src="${esc(d.cover || d.cover_url || '')}" onerror="this.style.display='none'" alt="">
@@ -1734,16 +1975,11 @@ async function openVideoDetail(id) {
           <div class="detail-subtitle">@${esc(d.author_name || d.nickname || '')} · ${esc(d.publish_time || '')}</div>
         </div>
       </div>
-      <div class="detail-stats-grid">
-        <div class="detail-stat-card"><div class="detail-stat-label">Views</div><div class="detail-stat-num">${fmtNum(d.views || d.play_count)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Likes</div><div class="detail-stat-num" style="color:var(--green)">${fmtNum(d.likes || d.digg_count)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Comentarios</div><div class="detail-stat-num">${fmtNum(d.comments || d.comment_count)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Shares</div><div class="detail-stat-num">${fmtNum(d.shares || d.share_count)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Vendas</div><div class="detail-stat-num" style="color:var(--blue)">${fmtNum(d.sales_count || d.volume)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">GMV</div><div class="detail-stat-num" style="color:var(--yellow)">${fmtMoney(d.gmv || d.revenue)}</div></div>
-      </div>
-      ${script.script_text || script.content ? `<div class="detail-section"><h4>Roteiro / Script</h4><div style="background:var(--bg);border-radius:var(--radius-sm);padding:16px;font-size:13px;line-height:1.6;white-space:pre-wrap">${esc(script.script_text || script.content || '')}</div></div>` : ''}
-      ${d.product_name || d.product_title ? `<div class="detail-section"><h4>Produto Vinculado</h4><div class="detail-list"><div class="detail-list-item"><div><div style="font-weight:600;font-size:13px">${esc(d.product_name || d.product_title)}</div><div style="font-size:12px;color:var(--text-secondary)">${fmtMoney(d.product_price)} · Vendas: ${fmtNum(d.product_sales)}</div></div></div></div></div>` : ''}
+      ${tabSystem([
+        {label:'Visao Geral', html:overviewHtml},
+        {label:'Script', html:scriptHtml},
+        {label:'Tendencias', html:trendsHtml}
+      ])}
     `;
   } catch(e) { body.innerHTML = '<div class="empty-state"><p>Erro: '+esc(e.message)+'</p></div>'; }
 }
