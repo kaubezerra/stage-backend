@@ -839,21 +839,29 @@ async function fastmossCall(uri, body = {}) {
   return res.data?.data || {};
 }
 
-// --- Debug: raw FastMoss response ---
-app.get('/api/debug/fastmoss-raw', async (req, res) => {
-  try {
-    const uri = req.query.uri || '/creator/v1/rankTopEcommerce';
-    const body = { page: 1, pagesize: 3, country: req.query.country || 'BR' };
-    if (req.query.date_type) body.date_type = req.query.date_type;
-    if (req.query.date_value) body.date_value = req.query.date_value;
-    const r = await axios.post(`${FASTMOSS_BASE_URL}${uri}`, body, {
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${FASTMOSS_CLIENT_SECRET}` }
-    });
-    res.json({ raw_response: r.data, extracted_data: r.data?.data, body_sent: body });
-  } catch (err) {
-    res.status(500).json({ error: err.message, response_data: err.response?.data });
+// Helper: auto-compute date_value for FastMoss ranking endpoints
+function getDefaultDateParams(dateType, dateValue) {
+  const type = dateType || 'day';
+  if (dateValue) return { date_type: type, date_value: dateValue };
+  const now = new Date();
+  if (type === 'day') {
+    const yesterday = new Date(now.getTime() - 86400000);
+    return { date_type: 'day', date_value: yesterday.toISOString().slice(0, 10) };
   }
-});
+  if (type === 'week') {
+    // Last week: get ISO week number of last week
+    const lastWeek = new Date(now.getTime() - 7 * 86400000);
+    const jan1 = new Date(lastWeek.getFullYear(), 0, 1);
+    const days = Math.floor((lastWeek - jan1) / 86400000);
+    const weekNum = Math.ceil((days + jan1.getDay() + 1) / 7);
+    return { date_type: 'week', date_value: `${lastWeek.getFullYear()}-${String(weekNum).padStart(2, '0')}` };
+  }
+  if (type === 'month') {
+    const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    return { date_type: 'month', date_value: `${lastMonth.getFullYear()}-${String(lastMonth.getMonth() + 1).padStart(2, '0')}` };
+  }
+  return { date_type: type, date_value: dateValue };
+}
 
 // ════════════════════════════════════════════════════════
 //  FASTMOSS ENDPOINTS: Produtos em Alta, Busca, Mercado
@@ -869,8 +877,9 @@ app.get('/api/trending-products', authMiddleware, async (req, res) => {
       country: country || 'BR'
     };
     if (category_id) body.category_id = category_id;
-    if (date_type) body.date_type = date_type;
-    if (date_value) body.date_value = date_value;
+    const dp = getDefaultDateParams(date_type, date_value);
+    body.date_type = dp.date_type;
+    body.date_value = dp.date_value;
     if (sort_by) body.sort_by = sort_by;
     const data = await fastmossCall('/product/v1/rankTopSelling', body);
     res.json({ success: true, data });
@@ -1109,8 +1118,9 @@ app.get('/api/top-creators', authMiddleware, async (req, res) => {
       pagesize: Math.min(parseInt(pagesize) || 10, 10),
       country: country || 'BR'
     };
-    if (date_type) body.date_type = date_type;
-    if (date_value) body.date_value = date_value;
+    const dp = getDefaultDateParams(date_type, date_value);
+    body.date_type = dp.date_type;
+    body.date_value = dp.date_value;
     if (category_id) body.category_id = category_id;
     const data = await fastmossCall('/creator/v1/rankTopEcommerce', body);
     res.json({ success: true, data });
@@ -1129,8 +1139,9 @@ app.get('/api/top-shops', authMiddleware, async (req, res) => {
       pagesize: Math.min(parseInt(pagesize) || 10, 10),
       country: country || 'BR'
     };
-    if (date_type) body.date_type = date_type;
-    if (date_value) body.date_value = date_value;
+    const dp = getDefaultDateParams(date_type, date_value);
+    body.date_type = dp.date_type;
+    body.date_value = dp.date_value;
     if (category_id) body.category_id = category_id;
     const data = await fastmossCall('/shop/v1/rankTopSelling', body);
     res.json({ success: true, data });
