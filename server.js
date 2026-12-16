@@ -16,6 +16,10 @@ const CLIENT_SECRET = process.env.TIKTOK_CLIENT_SECRET;
 const TIKTOK_API = 'https://open.tiktokapis.com';
 const JWT_SECRET = process.env.JWT_SECRET || 'stage-mvp-secret-change-me';
 const CAKTO_WEBHOOK_SECRET = process.env.CAKTO_WEBHOOK_SECRET || '';
+const FASTMOSS_CLIENT_ID = process.env.FASTMOSS_CLIENT_ID || '';
+const FASTMOSS_CLIENT_SECRET = process.env.FASTMOSS_CLIENT_SECRET || '';
+const FASTMOSS_BASE_URL = 'https://openapi.fastmoss.com';
+const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || '';
 
 // ── Supabase ────────────────────────────────────────────
 const supabase = createClient(
@@ -650,6 +654,8 @@ app.get('/api/analysis/:openId', authMiddleware, async (req, res) => {
       .map(v => ({
         id: v.id,
         title: v.title || v.video_description || 'Sem titulo',
+        cover: v.cover_image_url || '',
+        link: v.share_url || ('https://www.tiktok.com/@/video/' + v.id),
         views: v.view_count,
         likes: v.like_count,
         comments: v.comment_count,
@@ -667,6 +673,8 @@ app.get('/api/analysis/:openId', authMiddleware, async (req, res) => {
       .map(v => ({
         id: v.id,
         title: v.title || v.video_description || 'Sem titulo',
+        cover: v.cover_image_url || '',
+        link: v.share_url || ('https://www.tiktok.com/@/video/' + v.id),
         views: v.view_count,
         likes: v.like_count,
         engagement: v.view_count > 0
@@ -789,6 +797,220 @@ app.post('/api/proxy', authMiddleware, async (req, res) => {
       error: 'API proxy error',
       details: err.response?.data || err.message
     });
+  }
+});
+
+// ════════════════════════════════════════════════════════
+//  FASTMOSS API CLIENT
+// ════════════════════════════════════════════════════════
+let fastmossToken = null;
+let fastmossTokenExpiry = 0;
+
+async function getFastmossToken() {
+  if (fastmossToken && Date.now() < fastmossTokenExpiry) return fastmossToken;
+  if (!FASTMOSS_CLIENT_ID || !FASTMOSS_CLIENT_SECRET) {
+    throw new Error('FastMoss credentials not configured');
+  }
+  const res = await axios.post(`${FASTMOSS_BASE_URL}/v1/token`, {
+    client_id: FASTMOSS_CLIENT_ID,
+    client_secret: FASTMOSS_CLIENT_SECRET
+  });
+  const d = res.data?.data || res.data;
+  if (!d.access_token) throw new Error('FastMoss token request failed');
+  fastmossToken = d.access_token;
+  fastmossTokenExpiry = (d.expire_at || (Date.now() / 1000 + 3600)) * 1000;
+  return fastmossToken;
+}
+
+function fastmossSign(uri, body) {
+  const bodyStr = JSON.stringify(body);
+  const raw = `${FASTMOSS_CLIENT_SECRET}|${uri}|${bodyStr}|${FASTMOSS_CLIENT_SECRET}`;
+  return crypto.createHash('sha256').update(raw, 'utf8').digest('hex');
+}
+
+async function fastmossCall(uri, body = {}) {
+  const token = await getFastmossToken();
+  const timestamp = Math.floor(Date.now() / 1000);
+  const sign = fastmossSign(uri, body);
+  const url = `${FASTMOSS_BASE_URL}${uri}`;
+  const res = await axios.post(url, body, {
+    params: {
+      client_id: FASTMOSS_CLIENT_ID,
+      access_token: token,
+      timestamp,
+      sign,
+      signature_version: 2
+    },
+    headers: { 'Content-Type': 'application/json' }
+  });
+  if (res.data?.code !== 0) {
+    console.warn('[FastMoss] API error:', res.data?.msg, 'uri:', uri);
+  }
+  return res.data?.data || {};
+}
+
+// ════════════════════════════════════════════════════════
+//  REPORT: FastMoss + Anthropic Haiku
+// ════════════════════════════════════════════════════════
+app.get('/api/report/:openId', authMiddleware, async (req, res) => {
+  try {
+    if (req.user.plan !== 'pro') {
+      return res.status(403).json({ error: 'Recurso exclusivo do plano PRO', upgrade: true });
+    }
+
+    const { openId } = req.params;
+    const username = req.query.username || '';
+
+    if (!ANTHROPIC_API_KEY) {
+      return res.status(500).json({ error: 'Anthropic API not configured' });
+    }
+
+    // 1. Gather TikTok data from our own API
+    const stored = await getValidToken(openId);
+    let tiktokProfile = {};
+    let tiktokVideos = [];
+
+    if (stored) {
+      try {
+        const profileRes = await axios.get(`${TIKTOK_API}/v2/user/info/`, {
+          params: { fields: 'display_name,username,bio_description,follower_count,following_count,likes_count,video_count' },
+          headers: { 'Authorization': `Bearer ${stored.access_token}` }
+        });
+        tiktokProfile = profileRes.data.data?.user || {};
+      } catch (e) { console.warn('[Report] TikTok profile error:', e.message); }
+
+      try {
+        const allVids = [];
+        let cursor = null;
+        let hasMore = true;
+        let page = 0;
+        while (hasMore && page < 5) {
+          const body = { max_count: 20 };
+          if (cursor) body.cursor = cursor;
+          const vRes = await axios.post(`${TIKTOK_API}/v2/video/list/`, body, {
+            params: { fields: 'id,title,create_time,view_count,like_count,comment_count,share_count,duration' },
+            headers: { 'Authorization': `Bearer ${stored.access_token}`, 'Content-Type': 'application/json' }
+          });
+          const vData = vRes.data.data || {};
+          allVids.push(...(vData.videos || []));
+          cursor = vData.cursor;
+          hasMore = vData.has_more && (vData.videos || []).length > 0;
+          page++;
+        }
+        tiktokVideos = allVids;
+      } catch (e) { console.warn('[Report] TikTok videos error:', e.message); }
+    }
+
+    // 2. Gather FastMoss data (if credentials available)
+    let fmProfile = null;
+    let fmProducts = null;
+    let fmVideoAnalysis = null;
+    let fmTrends = null;
+
+    if (FASTMOSS_CLIENT_ID && FASTMOSS_CLIENT_SECRET && username) {
+      try {
+        // Search creator by username to get UID
+        const searchResult = await fastmossCall('/creator/v1/search', {
+          keywords: username, page: 1, pagesize: 5
+        });
+        const creators = searchResult.list || searchResult || [];
+        const match = Array.isArray(creators) ? creators.find(c =>
+          (c.unique_id || '').toLowerCase() === username.toLowerCase() ||
+          (c.nickname || '').toLowerCase() === username.toLowerCase()
+        ) || creators[0] : null;
+
+        if (match && match.uid) {
+          const uid = match.uid;
+          console.log(`[Report] FastMoss UID found: ${uid} for @${username}`);
+
+          // Parallel fetch profile, products, video analysis, trends
+          const [profileData, productData, videoData, trendData] = await Promise.allSettled([
+            fastmossCall('/creator/v1/profileOverview', { uid }),
+            fastmossCall('/creator/v1/productList', { uid, page: 1, pagesize: 10 }),
+            fastmossCall('/creator/v1/videoAnalysis', { uid, page: 1, pagesize: 10 }),
+            fastmossCall('/creator/v1/dataTrends', { uid, time_range_days: 28 })
+          ]);
+
+          fmProfile = profileData.status === 'fulfilled' ? profileData.value : null;
+          fmProducts = productData.status === 'fulfilled' ? productData.value : null;
+          fmVideoAnalysis = videoData.status === 'fulfilled' ? videoData.value : null;
+          fmTrends = trendData.status === 'fulfilled' ? trendData.value : null;
+        } else {
+          console.warn(`[Report] Creator not found on FastMoss: ${username}`);
+        }
+      } catch (fmErr) {
+        console.warn('[Report] FastMoss error:', fmErr.message);
+      }
+    }
+
+    // 3. Build data summary for AI
+    const videoStats = tiktokVideos.length > 0 ? {
+      total: tiktokVideos.length,
+      totalViews: tiktokVideos.reduce((s, v) => s + (v.view_count || 0), 0),
+      totalLikes: tiktokVideos.reduce((s, v) => s + (v.like_count || 0), 0),
+      avgViews: Math.round(tiktokVideos.reduce((s, v) => s + (v.view_count || 0), 0) / tiktokVideos.length),
+      avgLikes: Math.round(tiktokVideos.reduce((s, v) => s + (v.like_count || 0), 0) / tiktokVideos.length),
+      top5: tiktokVideos.sort((a, b) => (b.view_count || 0) - (a.view_count || 0)).slice(0, 5).map(v => ({
+        title: v.title || 'Sem legenda', views: v.view_count, likes: v.like_count,
+        comments: v.comment_count, shares: v.share_count, duration: v.duration
+      })),
+      worst5: [...tiktokVideos].sort((a, b) => (a.view_count || 0) - (b.view_count || 0)).slice(0, 5).map(v => ({
+        title: v.title || 'Sem legenda', views: v.view_count, likes: v.like_count
+      }))
+    } : null;
+
+    const dataSummary = {
+      tiktokProfile: tiktokProfile,
+      videoStats: videoStats,
+      fastmoss: {
+        profile: fmProfile,
+        topProducts: fmProducts,
+        videoAnalysis: fmVideoAnalysis,
+        trends: fmTrends
+      }
+    };
+
+    // 4. Call Anthropic Haiku to generate report
+    const systemPrompt = `Voce e um analista especialista em TikTok Shop e comercio social. Gere um relatorio completo em portugues brasileiro, direto e pratico. Use markdown com ## para secoes. Seja especifico com numeros. Nao use travessoes (—). Inclua:
+1. Resumo do perfil e posicionamento atual
+2. Analise de desempenho dos videos (o que funcionou, o que nao funcionou, padroes de views/engagement)
+3. Produtos que mais venderam (se dados disponiveis do FastMoss)
+4. Videos que mais converteram (se dados disponiveis do FastMoss)
+5. Pontos fortes e fracos da conta
+6. Plano pratico com 5-7 acoes concretas para melhorar resultados
+7. O que replicar (conteudos/formatos que performaram) e o que parar de fazer`;
+
+    const userPrompt = `Analise os seguintes dados do perfil @${username || 'criador'} no TikTok Shop e gere um relatorio completo:\n\n${JSON.stringify(dataSummary, null, 2)}`;
+
+    const aiRes = await axios.post('https://api.anthropic.com/v1/messages', {
+      model: 'claude-haiku-5-5',
+      max_tokens: 2048,
+      system: systemPrompt,
+      messages: [{ role: 'user', content: userPrompt }]
+    }, {
+      headers: {
+        'x-api-key': ANTHROPIC_API_KEY,
+        'anthropic-version': '2023-06-01',
+        'Content-Type': 'application/json'
+      }
+    });
+
+    const reportText = aiRes.data?.content?.[0]?.text || 'Erro ao gerar relatorio';
+
+    res.json({
+      success: true,
+      report: reportText,
+      data_sources: {
+        tiktok_api: !!stored,
+        fastmoss: !!(fmProfile || fmProducts),
+        videos_analyzed: tiktokVideos.length
+      },
+      generated_at: new Date().toISOString()
+    });
+
+  } catch (err) {
+    console.error('[Report] Error:', err.response?.data || err.message);
+    res.status(500).json({ error: 'Erro ao gerar relatorio', message: err.message });
   }
 });
 
