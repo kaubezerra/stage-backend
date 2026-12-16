@@ -839,6 +839,22 @@ async function fastmossCall(uri, body = {}) {
   return res.data?.data || {};
 }
 
+// --- Debug: raw FastMoss response ---
+app.get('/api/debug/fastmoss-raw', async (req, res) => {
+  try {
+    const uri = req.query.uri || '/creator/v1/rankTopEcommerce';
+    const body = { page: 1, pagesize: 3, country: req.query.country || 'BR' };
+    if (req.query.date_type) body.date_type = req.query.date_type;
+    if (req.query.date_value) body.date_value = req.query.date_value;
+    const r = await axios.post(`${FASTMOSS_BASE_URL}${uri}`, body, {
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${FASTMOSS_CLIENT_SECRET}` }
+    });
+    res.json({ raw_response: r.data, extracted_data: r.data?.data, body_sent: body });
+  } catch (err) {
+    res.status(500).json({ error: err.message, response_data: err.response?.data });
+  }
+});
+
 // ════════════════════════════════════════════════════════
 //  FASTMOSS ENDPOINTS: Produtos em Alta, Busca, Mercado
 // ════════════════════════════════════════════════════════
