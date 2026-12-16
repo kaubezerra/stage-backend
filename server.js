@@ -910,9 +910,11 @@ app.get('/api/report/:openId', authMiddleware, async (req, res) => {
     let fmVideoAnalysis = null;
     let fmTrends = null;
 
+    console.log('[Report] FastMoss check: client_id=' + (FASTMOSS_CLIENT_ID ? 'SET' : 'EMPTY') + ', secret=' + (FASTMOSS_CLIENT_SECRET ? 'SET(' + FASTMOSS_CLIENT_SECRET.length + ')' : 'EMPTY') + ', username=' + username);
     if (FASTMOSS_CLIENT_ID && FASTMOSS_CLIENT_SECRET && username) {
       try {
         // Search creator by username to get UID
+        console.log('[Report] FastMoss: searching creator...');
         const searchResult = await fastmossCall('/creator/v1/search', {
           keywords: username, page: 1, pagesize: 5
         });
@@ -985,20 +987,37 @@ app.get('/api/report/:openId', authMiddleware, async (req, res) => {
 
     const userPrompt = `Analise os seguintes dados do perfil @${username || 'criador'} no TikTok Shop e gere um relatorio completo:\n\n${JSON.stringify(dataSummary, null, 2)}`;
 
-    const aiRes = await axios.post('https://api.anthropic.com/v1/messages', {
-      model: 'claude-haiku-5-5',
-      max_tokens: 2048,
-      system: systemPrompt,
-      messages: [{ role: 'user', content: userPrompt }]
-    }, {
-      headers: {
-        'x-api-key': ANTHROPIC_API_KEY,
-        'anthropic-version': '2023-06-01',
-        'Content-Type': 'application/json'
+    console.log('[Report] Calling Anthropic API, model=claude-haiku-5-5, key_prefix=' + ANTHROPIC_API_KEY.substring(0, 10) + '...');
+    let reportText = '';
+    try {
+      const aiRes = await axios.post('https://api.anthropic.com/v1/messages', {
+        model: 'claude-haiku-5-5',
+        max_tokens: 2048,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: userPrompt }]
+      }, {
+        headers: {
+          'x-api-key': ANTHROPIC_API_KEY,
+          'anthropic-version': '2023-06-01',
+          'Content-Type': 'application/json'
+        },
+        timeout: 30000
+      });
+      console.log('[Report] Anthropic response status:', aiRes.status);
+      console.log('[Report] Anthropic response keys:', Object.keys(aiRes.data || {}));
+      console.log('[Report] Anthropic content length:', aiRes.data?.content?.length);
+      if (aiRes.data?.error) {
+        console.error('[Report] Anthropic API error:', JSON.stringify(aiRes.data.error));
       }
-    });
-
-    const reportText = aiRes.data?.content?.[0]?.text || 'Erro ao gerar relatorio';
+      reportText = aiRes.data?.content?.[0]?.text || '';
+      if (!reportText) {
+        console.error('[Report] Empty report text. Full response:', JSON.stringify(aiRes.data).substring(0, 500));
+        reportText = 'Nao foi possivel gerar o relatorio. A API retornou resposta vazia.';
+      }
+    } catch (aiErr) {
+      console.error('[Report] Anthropic call failed:', aiErr.response?.status, JSON.stringify(aiErr.response?.data || aiErr.message));
+      reportText = 'Erro na chamada a IA: ' + (aiErr.response?.data?.error?.message || aiErr.message);
+    }
 
     res.json({
       success: true,
