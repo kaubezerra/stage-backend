@@ -258,6 +258,104 @@ a { color:var(--accent); text-decoration:none; }
 }
 .mobile-menu.show .mobile-menu-panel { transform:translateX(0); }
 
+/* Search & Filter Components */
+.search-bar {
+  display:flex; gap:10px; margin-bottom:24px; flex-wrap:wrap;
+}
+.search-bar input {
+  flex:1; min-width:200px; padding:10px 14px; background:var(--bg); border:1px solid var(--border);
+  border-radius:var(--radius-sm); color:var(--text); font-size:14px; outline:none; transition:.2s;
+}
+.search-bar input:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-glow); }
+.filter-select {
+  padding:10px 14px; background:var(--bg); border:1px solid var(--border);
+  border-radius:var(--radius-sm); color:var(--text); font-size:13px; outline:none; cursor:pointer;
+}
+.filter-select:focus { border-color:var(--accent); }
+
+/* Results Grid */
+.results-grid {
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px;
+}
+
+/* Result Cards */
+.result-card {
+  background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px; cursor:pointer; transition:.2s;
+}
+.result-card:hover { border-color:var(--accent); transform:translateY(-2px); box-shadow:0 4px 20px rgba(0,0,0,.3); }
+.result-card-header { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+.result-card-img {
+  width:48px; height:48px; border-radius:50%; object-fit:cover; background:var(--bg-elevated); flex-shrink:0;
+}
+.result-card-img-square { border-radius:var(--radius-sm); }
+.result-card-name { font-weight:600; font-size:14px; line-height:1.3; }
+.result-card-sub { font-size:12px; color:var(--text-secondary); margin-top:2px; }
+.result-card-stats { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+.result-card-stat { background:var(--bg); border-radius:var(--radius-sm); padding:8px 10px; }
+.result-card-stat-label { font-size:11px; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.5px; }
+.result-card-stat-value { font-size:15px; font-weight:700; margin-top:2px; }
+.result-card-stat-value.green { color:var(--green); }
+.result-card-stat-value.yellow { color:var(--yellow); }
+.result-card-stat-value.blue { color:var(--blue); }
+.result-card-tags { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+.result-tag {
+  font-size:11px; padding:3px 8px; border-radius:20px;
+  background:var(--accent-glow); color:var(--accent); font-weight:500;
+}
+
+/* Loading State */
+.loading-state {
+  text-align:center; padding:60px 20px; color:var(--text-secondary);
+}
+.spinner {
+  width:36px; height:36px; border:3px solid var(--border); border-top-color:var(--accent);
+  border-radius:50%; animation:spin 1s linear infinite; margin:0 auto 16px;
+}
+@keyframes spin { to { transform:rotate(360deg); } }
+
+/* Detail Modal */
+.detail-modal {
+  position:fixed; inset:0; background:rgba(0,0,0,.7); z-index:1000;
+  display:none; align-items:center; justify-content:center; padding:20px;
+}
+.detail-modal.show { display:flex; }
+.detail-content {
+  background:var(--bg-card); border:1px solid var(--border); border-radius:16px;
+  max-width:800px; width:100%; max-height:90vh; overflow-y:auto; padding:32px;
+}
+.detail-close {
+  float:right; background:none; border:none; color:var(--text-secondary);
+  font-size:24px; cursor:pointer; padding:4px 8px; line-height:1;
+}
+.detail-close:hover { color:var(--text); }
+.detail-header { display:flex; align-items:center; gap:16px; margin-bottom:24px; }
+.detail-avatar { width:64px; height:64px; border-radius:50%; object-fit:cover; background:var(--bg-elevated); }
+.detail-title { font-size:20px; font-weight:700; }
+.detail-subtitle { font-size:14px; color:var(--text-secondary); margin-top:4px; }
+.detail-stats-grid {
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:12px; margin-bottom:24px;
+}
+.detail-stat-card {
+  background:var(--bg); border-radius:var(--radius-sm); padding:12px; text-align:center;
+}
+.detail-stat-label { font-size:11px; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.5px; }
+.detail-stat-num { font-size:18px; font-weight:700; margin-top:4px; }
+.detail-section { margin-bottom:24px; }
+.detail-section h4 { font-size:14px; font-weight:600; margin-bottom:12px; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.5px; }
+.detail-list { display:grid; gap:8px; }
+.detail-list-item {
+  background:var(--bg); border-radius:var(--radius-sm); padding:12px;
+  display:flex; align-items:center; gap:12px;
+}
+.detail-list-item img { width:40px; height:40px; border-radius:var(--radius-sm); object-fit:cover; }
+
+/* Empty state */
+.empty-state {
+  text-align:center; padding:60px 20px; color:var(--text-secondary);
+}
+.empty-state svg { width:48px; height:48px; margin-bottom:16px; opacity:.5; }
+
 @media(max-width:768px) {
   .sidebar { display:none; }
   .mobile-nav { display:flex; }
@@ -266,6 +364,10 @@ a { color:var(--accent); text-decoration:none; }
   .multiply-options { grid-template-columns:1fr; }
   .score-container { flex-direction:column; }
   .upgrade-banner { flex-direction:column; text-align:center; }
+  .results-grid { grid-template-columns:1fr; }
+  .search-bar { flex-direction:column; }
+  .detail-content { padding:20px; }
+  .detail-stats-grid { grid-template-columns:repeat(2,1fr); }
 }
 </style>
 </head>
@@ -346,6 +448,12 @@ a { color:var(--accent); text-decoration:none; }
       </div>
       <div class="nav-item active" data-page="dashboard" onclick="navTo('dashboard');toggleMobileMenu()">Dashboard</div>
       <div class="nav-item" data-page="analysis" onclick="navTo('analysis');toggleMobileMenu()">Analise de Perfil</div>
+      <div class="nav-item" data-page="trending" onclick="navTo('trending');toggleMobileMenu()">Produtos em Alta</div>
+      <div class="nav-item" data-page="creators" onclick="navTo('creators');toggleMobileMenu()">Pesquisa de Creators</div>
+      <div class="nav-item" data-page="shops" onclick="navTo('shops');toggleMobileMenu()">Explorador de Lojas</div>
+      <div class="nav-item" data-page="products" onclick="navTo('products');toggleMobileMenu()">Busca de Produtos</div>
+      <div class="nav-item" data-page="videos" onclick="navTo('videos');toggleMobileMenu()">Busca de Videos</div>
+      <div class="nav-item" data-page="market" onclick="navTo('market');toggleMobileMenu()">Tendencias</div>
       <div class="nav-item" data-page="multiplier" onclick="navTo('multiplier');toggleMobileMenu()">Multiplicador</div>
       <div class="nav-item" data-page="connect" onclick="navTo('connect');toggleMobileMenu()">Conectar TikTok</div>
       <button class="btn btn-outline btn-sm" style="margin-top:24px;width:100%" onclick="doLogout()">Sair</button>
@@ -363,6 +471,30 @@ a { color:var(--accent); text-decoration:none; }
       <div class="nav-item" data-page="analysis" onclick="navTo('analysis')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
         Analise de Perfil
+      </div>
+      <div class="nav-item" data-page="trending" onclick="navTo('trending')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+        Produtos em Alta
+      </div>
+      <div class="nav-item" data-page="creators" onclick="navTo('creators')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Pesquisa de Creators
+      </div>
+      <div class="nav-item" data-page="shops" onclick="navTo('shops')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        Explorador de Lojas
+      </div>
+      <div class="nav-item" data-page="products" onclick="navTo('products')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        Busca de Produtos
+      </div>
+      <div class="nav-item" data-page="videos" onclick="navTo('videos')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Busca de Videos
+      </div>
+      <div class="nav-item" data-page="market" onclick="navTo('market')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Tendencias
       </div>
       <div class="nav-item" data-page="multiplier" onclick="navTo('multiplier')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
@@ -581,6 +713,126 @@ a { color:var(--accent); text-decoration:none; }
       </div>
     </div>
 
+    <!-- ══════ PRODUTOS EM ALTA ══════ -->
+    <div id="pg-trending" class="page">
+      <div class="page-header">
+        <h2>Produtos em Alta</h2>
+        <p>Descubra os produtos que mais vendem no TikTok Shop</p>
+      </div>
+      <div class="search-bar">
+        <input type="text" id="trending-search" placeholder="Buscar por categoria..." onkeydown="if(event.key==='Enter')searchTrendingProducts()">
+        <select id="trending-period" class="filter-select">
+          <option value="1">Ultimos 7 dias</option>
+          <option value="2">Ultimos 30 dias</option>
+        </select>
+        <button class="btn btn-primary btn-sm" onclick="loadTrendingProducts()">Top Vendas</button>
+        <button class="btn btn-outline btn-sm" onclick="searchTrendingProducts()">Buscar</button>
+      </div>
+      <div id="trending-results" class="results-grid"></div>
+      <div id="trending-loading" class="loading-state" style="display:none">
+        <div class="spinner"></div>
+        <p>Carregando produtos...</p>
+      </div>
+    </div>
+
+    <!-- ══════ PESQUISA DE CREATORS ══════ -->
+    <div id="pg-creators" class="page">
+      <div class="page-header">
+        <h2>Pesquisa de Creators</h2>
+        <p>Encontre e analise creators do TikTok Shop</p>
+      </div>
+      <div class="search-bar">
+        <input type="text" id="creators-search" placeholder="Buscar creator por nome..." onkeydown="if(event.key==='Enter')searchCreators()">
+        <button class="btn btn-primary btn-sm" onclick="searchCreators()">Buscar</button>
+        <button class="btn btn-outline btn-sm" onclick="loadTopCreators()">Top Creators</button>
+      </div>
+      <div id="creators-results" class="results-grid"></div>
+      <div id="creators-loading" class="loading-state" style="display:none">
+        <div class="spinner"></div>
+        <p>Buscando creators...</p>
+      </div>
+    </div>
+
+    <!-- ══════ EXPLORADOR DE LOJAS ══════ -->
+    <div id="pg-shops" class="page">
+      <div class="page-header">
+        <h2>Explorador de Lojas</h2>
+        <p>Analise lojas e seus produtos no TikTok Shop</p>
+      </div>
+      <div class="search-bar">
+        <input type="text" id="shops-search" placeholder="Buscar loja por nome..." onkeydown="if(event.key==='Enter')searchShops()">
+        <button class="btn btn-primary btn-sm" onclick="searchShops()">Buscar</button>
+        <button class="btn btn-outline btn-sm" onclick="loadTopShops()">Top Lojas</button>
+      </div>
+      <div id="shops-results" class="results-grid"></div>
+      <div id="shops-loading" class="loading-state" style="display:none">
+        <div class="spinner"></div>
+        <p>Buscando lojas...</p>
+      </div>
+    </div>
+
+    <!-- ══════ BUSCA DE PRODUTOS ══════ -->
+    <div id="pg-products" class="page">
+      <div class="page-header">
+        <h2>Busca de Produtos</h2>
+        <p>Pesquise produtos especificos no TikTok Shop</p>
+      </div>
+      <div class="search-bar">
+        <input type="text" id="products-search" placeholder="Buscar produto por nome..." onkeydown="if(event.key==='Enter')searchProducts()">
+        <select id="products-sort" class="filter-select">
+          <option value="">Relevancia</option>
+          <option value="sales_desc">Mais vendidos</option>
+          <option value="revenue_desc">Maior faturamento</option>
+        </select>
+        <button class="btn btn-primary btn-sm" onclick="searchProducts()">Buscar</button>
+      </div>
+      <div id="products-results" class="results-grid"></div>
+      <div id="products-loading" class="loading-state" style="display:none">
+        <div class="spinner"></div>
+        <p>Buscando produtos...</p>
+      </div>
+    </div>
+
+    <!-- ══════ BUSCA DE VIDEOS ══════ -->
+    <div id="pg-videos" class="page">
+      <div class="page-header">
+        <h2>Busca de Videos</h2>
+        <p>Encontre videos de sucesso no TikTok Shop</p>
+      </div>
+      <div class="search-bar">
+        <input type="text" id="videos-search" placeholder="Buscar video por tema..." onkeydown="if(event.key==='Enter')searchVideos()">
+        <select id="videos-sort" class="filter-select">
+          <option value="">Relevancia</option>
+          <option value="views_desc">Mais vistos</option>
+          <option value="sales_desc">Mais vendas</option>
+        </select>
+        <button class="btn btn-primary btn-sm" onclick="searchVideos()">Buscar</button>
+      </div>
+      <div id="videos-results" class="results-grid"></div>
+      <div id="videos-loading" class="loading-state" style="display:none">
+        <div class="spinner"></div>
+        <p>Buscando videos...</p>
+      </div>
+    </div>
+
+    <!-- ══════ TENDENCIAS DE MERCADO ══════ -->
+    <div id="pg-market" class="page">
+      <div class="page-header">
+        <h2>Tendencias de Mercado</h2>
+        <p>Rankings e analises de categorias do TikTok Shop</p>
+      </div>
+      <div class="search-bar">
+        <input type="text" id="market-search" placeholder="Buscar categoria..." onkeydown="if(event.key==='Enter')searchCategories()">
+        <button class="btn btn-primary btn-sm" onclick="searchCategories()">Buscar Categorias</button>
+        <button class="btn btn-outline btn-sm" onclick="loadMarketTrends()">Ranking Geral</button>
+      </div>
+      <div id="market-results" class="results-grid"></div>
+      <div id="market-loading" class="loading-state" style="display:none">
+        <div class="spinner"></div>
+        <p>Carregando tendencias...</p>
+      </div>
+    </div>
+
     <!-- ══════ CONNECT TIKTOK ══════ -->
     <div id="pg-connect" class="page">
       <div class="page-header">
@@ -616,6 +868,14 @@ a { color:var(--accent); text-decoration:none; }
 
 <!-- Toast -->
 <div class="toast" id="toast"></div>
+
+<!-- Detail Modal -->
+<div class="detail-modal" id="detail-modal" onclick="if(event.target===this)closeDetail()">
+  <div class="detail-content">
+    <button class="detail-close" onclick="closeDetail()">&times;</button>
+    <div id="detail-body"></div>
+  </div>
+</div>
 
 <script>
 const API = '';
@@ -1069,6 +1329,479 @@ function showToast(msg, type) {
   t.textContent = msg;
   t.className = 'toast show ' + (type || '');
   setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+/* ══════ UTILITY: Format Numbers ══════ */
+function fmtNum(n) {
+  if (!n && n !== 0) return '-';
+  n = Number(n);
+  if (n >= 1e9) return (n/1e9).toFixed(1) + 'B';
+  if (n >= 1e6) return (n/1e6).toFixed(1) + 'M';
+  if (n >= 1e3) return (n/1e3).toFixed(1) + 'K';
+  return n.toLocaleString('pt-BR');
+}
+function fmtMoney(n) {
+  if (!n && n !== 0) return '-';
+  return 'US$ ' + Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function closeDetail() { document.getElementById('detail-modal').classList.remove('show'); }
+
+/* ══════ PRODUTOS EM ALTA ══════ */
+async function loadTrendingProducts() {
+  const el = document.getElementById('trending-results');
+  const ld = document.getElementById('trending-loading');
+  el.innerHTML = ''; ld.style.display = 'block';
+  try {
+    const period = document.getElementById('trending-period').value;
+    const r = await apiFetch('/api/trending-products?date_type=' + period + '&pagesize=10&country=BR');
+    ld.style.display = 'none';
+    const items = r.data?.list || r.data || [];
+    if (!items.length) { el.innerHTML = '<div class="empty-state"><p>Nenhum produto encontrado</p></div>'; return; }
+    el.innerHTML = items.map(p => `
+      <div class="result-card" onclick="openProductDetail('${esc(p.product_id || p.id || '')}')">
+        <div class="result-card-header">
+          <img class="result-card-img result-card-img-square" src="${esc(p.image_url || p.cover || '')}" onerror="this.style.display='none'" alt="">
+          <div>
+            <div class="result-card-name">${esc(p.title || p.product_name || 'Produto')}</div>
+            <div class="result-card-sub">${esc(p.shop_name || p.category_name || '')}</div>
+          </div>
+        </div>
+        <div class="result-card-stats">
+          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value green">${fmtNum(p.sales_count || p.volume || p.sold_count)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Faturamento</div><div class="result-card-stat-value blue">${fmtMoney(p.revenue || p.gmv)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Preco</div><div class="result-card-stat-value">${fmtMoney(p.price || p.current_price)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Creators</div><div class="result-card-stat-value yellow">${fmtNum(p.creator_count || p.authors_count || 0)}</div></div>
+        </div>
+      </div>
+    `).join('');
+  } catch(e) { ld.style.display = 'none'; el.innerHTML = '<div class="empty-state"><p>Erro ao carregar: '+esc(e.message)+'</p></div>'; }
+}
+
+async function searchTrendingProducts() {
+  const q = document.getElementById('trending-search').value.trim();
+  if (!q) { loadTrendingProducts(); return; }
+  const el = document.getElementById('trending-results');
+  const ld = document.getElementById('trending-loading');
+  el.innerHTML = ''; ld.style.display = 'block';
+  try {
+    const r = await apiFetch('/api/search-products?keywords='+encodeURIComponent(q)+'&pagesize=10&country=BR');
+    ld.style.display = 'none';
+    const items = r.data?.list || r.data || [];
+    if (!items.length) { el.innerHTML = '<div class="empty-state"><p>Nenhum produto encontrado para "'+esc(q)+'"</p></div>'; return; }
+    el.innerHTML = items.map(p => `
+      <div class="result-card" onclick="openProductDetail('${esc(p.product_id || p.id || '')}')">
+        <div class="result-card-header">
+          <img class="result-card-img result-card-img-square" src="${esc(p.image_url || p.cover || '')}" onerror="this.style.display='none'" alt="">
+          <div>
+            <div class="result-card-name">${esc(p.title || p.product_name || 'Produto')}</div>
+            <div class="result-card-sub">${esc(p.shop_name || p.category_name || '')}</div>
+          </div>
+        </div>
+        <div class="result-card-stats">
+          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value green">${fmtNum(p.sales_count || p.volume)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Faturamento</div><div class="result-card-stat-value blue">${fmtMoney(p.revenue || p.gmv)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Preco</div><div class="result-card-stat-value">${fmtMoney(p.price || p.current_price)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Creators</div><div class="result-card-stat-value yellow">${fmtNum(p.creator_count || p.authors_count || 0)}</div></div>
+        </div>
+      </div>
+    `).join('');
+  } catch(e) { ld.style.display = 'none'; el.innerHTML = '<div class="empty-state"><p>Erro: '+esc(e.message)+'</p></div>'; }
+}
+
+async function openProductDetail(id) {
+  if (!id) return;
+  const body = document.getElementById('detail-body');
+  body.innerHTML = '<div class="loading-state"><div class="spinner"></div><p>Carregando detalhes...</p></div>';
+  document.getElementById('detail-modal').classList.add('show');
+  try {
+    const r = await apiFetch('/api/product-detail/'+encodeURIComponent(id));
+    const d = r.detail || r.data || {};
+    const ov = r.overview || {};
+    const creators = r.creators?.list || r.creators || [];
+    const videos = r.videos?.list || r.videos || [];
+    body.innerHTML = `
+      <div class="detail-header">
+        <img class="detail-avatar" style="border-radius:var(--radius-sm)" src="${esc(d.image_url || d.cover || '')}" onerror="this.style.display='none'" alt="">
+        <div>
+          <div class="detail-title">${esc(d.title || d.product_name || 'Produto')}</div>
+          <div class="detail-subtitle">${esc(d.shop_name || '')} · ${esc(d.category_name || '')}</div>
+        </div>
+      </div>
+      <div class="detail-stats-grid">
+        <div class="detail-stat-card"><div class="detail-stat-label">Vendas Total</div><div class="detail-stat-num" style="color:var(--green)">${fmtNum(d.sales_count || ov.total_sales || d.volume)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Faturamento</div><div class="detail-stat-num" style="color:var(--blue)">${fmtMoney(d.revenue || ov.total_revenue || d.gmv)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Preco</div><div class="detail-stat-num">${fmtMoney(d.price || d.current_price)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Avaliacao</div><div class="detail-stat-num" style="color:var(--yellow)">${d.rating || d.star || '-'} ★</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Creators</div><div class="detail-stat-num">${fmtNum(d.creator_count || ov.creator_count)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Videos</div><div class="detail-stat-num">${fmtNum(d.video_count || ov.video_count)}</div></div>
+      </div>
+      ${creators.length ? `<div class="detail-section"><h4>Top Creators</h4><div class="detail-list">${creators.slice(0,5).map(c => `
+        <div class="detail-list-item">
+          <img src="${esc(c.avatar || c.avatar_url || '')}" onerror="this.style.display='none'" alt="">
+          <div><div style="font-weight:600;font-size:13px">${esc(c.nickname || c.name || '')}</div><div style="font-size:12px;color:var(--text-secondary)">Vendas: ${fmtNum(c.sales_count || c.volume)} · GMV: ${fmtMoney(c.revenue || c.gmv)}</div></div>
+        </div>
+      `).join('')}</div></div>` : ''}
+      ${videos.length ? `<div class="detail-section"><h4>Videos Relacionados</h4><div class="detail-list">${videos.slice(0,5).map(v => `
+        <div class="detail-list-item">
+          <img src="${esc(v.cover || v.cover_url || '')}" onerror="this.style.display='none'" alt="">
+          <div><div style="font-weight:600;font-size:13px">${esc(v.title || 'Video')}</div><div style="font-size:12px;color:var(--text-secondary)">Views: ${fmtNum(v.views || v.play_count)} · Vendas: ${fmtNum(v.sales_count || v.volume)}</div></div>
+        </div>
+      `).join('')}</div></div>` : ''}
+    `;
+  } catch(e) { body.innerHTML = '<div class="empty-state"><p>Erro: '+esc(e.message)+'</p></div>'; }
+}
+
+/* ══════ PESQUISA DE CREATORS ══════ */
+async function searchCreators() {
+  const q = document.getElementById('creators-search').value.trim();
+  if (!q) { showToast('Digite um nome para buscar',''); return; }
+  const el = document.getElementById('creators-results');
+  const ld = document.getElementById('creators-loading');
+  el.innerHTML = ''; ld.style.display = 'block';
+  try {
+    const r = await apiFetch('/api/search-creators?keywords='+encodeURIComponent(q)+'&pagesize=10&country=BR');
+    ld.style.display = 'none';
+    const items = r.data?.list || r.data || [];
+    if (!items.length) { el.innerHTML = '<div class="empty-state"><p>Nenhum creator encontrado</p></div>'; return; }
+    el.innerHTML = items.map(c => `
+      <div class="result-card" onclick="openCreatorDetail('${esc(c.uid || c.user_id || c.open_id || '')}')">
+        <div class="result-card-header">
+          <img class="result-card-img" src="${esc(c.avatar || c.avatar_url || '')}" onerror="this.style.display='none'" alt="">
+          <div>
+            <div class="result-card-name">${esc(c.nickname || c.name || 'Creator')}</div>
+            <div class="result-card-sub">@${esc(c.unique_id || c.handle || '')}</div>
+          </div>
+        </div>
+        <div class="result-card-stats">
+          <div class="result-card-stat"><div class="result-card-stat-label">Seguidores</div><div class="result-card-stat-value">${fmtNum(c.follower_count || c.followers)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">GMV</div><div class="result-card-stat-value green">${fmtMoney(c.gmv || c.revenue)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value blue">${fmtNum(c.sales_count || c.volume)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Videos</div><div class="result-card-stat-value">${fmtNum(c.video_count || 0)}</div></div>
+        </div>
+      </div>
+    `).join('');
+  } catch(e) { ld.style.display = 'none'; el.innerHTML = '<div class="empty-state"><p>Erro: '+esc(e.message)+'</p></div>'; }
+}
+
+async function loadTopCreators() {
+  const el = document.getElementById('creators-results');
+  const ld = document.getElementById('creators-loading');
+  el.innerHTML = ''; ld.style.display = 'block';
+  try {
+    const r = await apiFetch('/api/top-creators?pagesize=10&country=BR');
+    ld.style.display = 'none';
+    const items = r.data?.list || r.data || [];
+    if (!items.length) { el.innerHTML = '<div class="empty-state"><p>Nenhum creator no ranking</p></div>'; return; }
+    el.innerHTML = items.map((c,i) => `
+      <div class="result-card" onclick="openCreatorDetail('${esc(c.uid || c.user_id || '')}')">
+        <div class="result-card-header">
+          <img class="result-card-img" src="${esc(c.avatar || c.avatar_url || '')}" onerror="this.style.display='none'" alt="">
+          <div>
+            <div class="result-card-name"><span style="color:var(--accent);font-weight:800">#${i+1}</span> ${esc(c.nickname || c.name || 'Creator')}</div>
+            <div class="result-card-sub">@${esc(c.unique_id || c.handle || '')}</div>
+          </div>
+        </div>
+        <div class="result-card-stats">
+          <div class="result-card-stat"><div class="result-card-stat-label">Seguidores</div><div class="result-card-stat-value">${fmtNum(c.follower_count || c.followers)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">GMV</div><div class="result-card-stat-value green">${fmtMoney(c.gmv || c.revenue)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value blue">${fmtNum(c.sales_count || c.volume)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Videos</div><div class="result-card-stat-value">${fmtNum(c.video_count || 0)}</div></div>
+        </div>
+      </div>
+    `).join('');
+  } catch(e) { ld.style.display = 'none'; el.innerHTML = '<div class="empty-state"><p>Erro: '+esc(e.message)+'</p></div>'; }
+}
+
+async function openCreatorDetail(uid) {
+  if (!uid) return;
+  const body = document.getElementById('detail-body');
+  body.innerHTML = '<div class="loading-state"><div class="spinner"></div><p>Carregando perfil...</p></div>';
+  document.getElementById('detail-modal').classList.add('show');
+  try {
+    const r = await apiFetch('/api/creator-detail/'+encodeURIComponent(uid));
+    const p = r.profile || r.data || {};
+    const products = r.products?.list || r.products || [];
+    const videos = r.videos?.list || r.videos || [];
+    const trends = r.trends || {};
+    body.innerHTML = `
+      <div class="detail-header">
+        <img class="detail-avatar" src="${esc(p.avatar || p.avatar_url || '')}" onerror="this.style.display='none'" alt="">
+        <div>
+          <div class="detail-title">${esc(p.nickname || p.name || 'Creator')}</div>
+          <div class="detail-subtitle">@${esc(p.unique_id || p.handle || '')} · ${esc(p.country || '')}</div>
+        </div>
+      </div>
+      <div class="detail-stats-grid">
+        <div class="detail-stat-card"><div class="detail-stat-label">Seguidores</div><div class="detail-stat-num">${fmtNum(p.follower_count || p.followers)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">GMV Total</div><div class="detail-stat-num" style="color:var(--green)">${fmtMoney(p.gmv || p.revenue || p.total_gmv)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Vendas</div><div class="detail-stat-num" style="color:var(--blue)">${fmtNum(p.sales_count || p.volume || p.total_sold)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Produtos</div><div class="detail-stat-num">${fmtNum(p.product_count)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Videos</div><div class="detail-stat-num">${fmtNum(p.video_count)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Preco Medio</div><div class="detail-stat-num">${fmtMoney(p.avg_price)}</div></div>
+      </div>
+      ${products.length ? `<div class="detail-section"><h4>Top Produtos</h4><div class="detail-list">${products.slice(0,5).map(pr => `
+        <div class="detail-list-item">
+          <img src="${esc(pr.image_url || pr.cover || '')}" onerror="this.style.display='none'" alt="">
+          <div><div style="font-weight:600;font-size:13px">${esc(pr.title || pr.product_name || '')}</div><div style="font-size:12px;color:var(--text-secondary)">Vendas: ${fmtNum(pr.sales_count || pr.volume)} · ${fmtMoney(pr.price || pr.revenue)}</div></div>
+        </div>
+      `).join('')}</div></div>` : ''}
+    `;
+  } catch(e) { body.innerHTML = '<div class="empty-state"><p>Erro: '+esc(e.message)+'</p></div>'; }
+}
+
+/* ══════ EXPLORADOR DE LOJAS ══════ */
+async function searchShops() {
+  const q = document.getElementById('shops-search').value.trim();
+  if (!q) { showToast('Digite um nome para buscar',''); return; }
+  const el = document.getElementById('shops-results');
+  const ld = document.getElementById('shops-loading');
+  el.innerHTML = ''; ld.style.display = 'block';
+  try {
+    const r = await apiFetch('/api/search-shops?keywords='+encodeURIComponent(q)+'&pagesize=10&country=BR');
+    ld.style.display = 'none';
+    const items = r.data?.list || r.data || [];
+    if (!items.length) { el.innerHTML = '<div class="empty-state"><p>Nenhuma loja encontrada</p></div>'; return; }
+    el.innerHTML = items.map(s => `
+      <div class="result-card" onclick="openShopDetail('${esc(s.shop_id || s.id || '')}')">
+        <div class="result-card-header">
+          <img class="result-card-img" src="${esc(s.logo || s.avatar || '')}" onerror="this.style.display='none'" alt="">
+          <div>
+            <div class="result-card-name">${esc(s.shop_name || s.name || 'Loja')}</div>
+            <div class="result-card-sub">${esc(s.category_name || s.country || '')}</div>
+          </div>
+        </div>
+        <div class="result-card-stats">
+          <div class="result-card-stat"><div class="result-card-stat-label">Produtos</div><div class="result-card-stat-value">${fmtNum(s.product_count || s.products)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">GMV</div><div class="result-card-stat-value green">${fmtMoney(s.gmv || s.revenue)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value blue">${fmtNum(s.sales_count || s.volume)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Avaliacao</div><div class="result-card-stat-value yellow">${s.rating || s.star || '-'} ★</div></div>
+        </div>
+      </div>
+    `).join('');
+  } catch(e) { ld.style.display = 'none'; el.innerHTML = '<div class="empty-state"><p>Erro: '+esc(e.message)+'</p></div>'; }
+}
+
+async function loadTopShops() {
+  const el = document.getElementById('shops-results');
+  const ld = document.getElementById('shops-loading');
+  el.innerHTML = ''; ld.style.display = 'block';
+  try {
+    const r = await apiFetch('/api/top-shops?pagesize=10&country=BR');
+    ld.style.display = 'none';
+    const items = r.data?.list || r.data || [];
+    if (!items.length) { el.innerHTML = '<div class="empty-state"><p>Nenhuma loja no ranking</p></div>'; return; }
+    el.innerHTML = items.map((s,i) => `
+      <div class="result-card" onclick="openShopDetail('${esc(s.shop_id || s.id || '')}')">
+        <div class="result-card-header">
+          <img class="result-card-img" src="${esc(s.logo || s.avatar || '')}" onerror="this.style.display='none'" alt="">
+          <div>
+            <div class="result-card-name"><span style="color:var(--accent);font-weight:800">#${i+1}</span> ${esc(s.shop_name || s.name || 'Loja')}</div>
+            <div class="result-card-sub">${esc(s.category_name || s.country || '')}</div>
+          </div>
+        </div>
+        <div class="result-card-stats">
+          <div class="result-card-stat"><div class="result-card-stat-label">Produtos</div><div class="result-card-stat-value">${fmtNum(s.product_count)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">GMV</div><div class="result-card-stat-value green">${fmtMoney(s.gmv || s.revenue)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value blue">${fmtNum(s.sales_count || s.volume)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Avaliacao</div><div class="result-card-stat-value yellow">${s.rating || s.star || '-'} ★</div></div>
+        </div>
+      </div>
+    `).join('');
+  } catch(e) { ld.style.display = 'none'; el.innerHTML = '<div class="empty-state"><p>Erro: '+esc(e.message)+'</p></div>'; }
+}
+
+async function openShopDetail(id) {
+  if (!id) return;
+  const body = document.getElementById('detail-body');
+  body.innerHTML = '<div class="loading-state"><div class="spinner"></div><p>Carregando loja...</p></div>';
+  document.getElementById('detail-modal').classList.add('show');
+  try {
+    const r = await apiFetch('/api/shop-detail/'+encodeURIComponent(id));
+    const info = r.info || r.data || {};
+    const products = r.products?.list || r.products || [];
+    const sales = r.sales || {};
+    body.innerHTML = `
+      <div class="detail-header">
+        <img class="detail-avatar" src="${esc(info.logo || info.avatar || '')}" onerror="this.style.display='none'" alt="">
+        <div>
+          <div class="detail-title">${esc(info.shop_name || info.name || 'Loja')}</div>
+          <div class="detail-subtitle">${esc(info.category_name || '')} · ${esc(info.country || '')}</div>
+        </div>
+      </div>
+      <div class="detail-stats-grid">
+        <div class="detail-stat-card"><div class="detail-stat-label">Produtos</div><div class="detail-stat-num">${fmtNum(info.product_count)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">GMV Total</div><div class="detail-stat-num" style="color:var(--green)">${fmtMoney(info.gmv || sales.total_gmv)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Vendas</div><div class="detail-stat-num" style="color:var(--blue)">${fmtNum(info.sales_count || sales.total_sales)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Avaliacao</div><div class="detail-stat-num" style="color:var(--yellow)">${info.rating || info.star || '-'} ★</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Creators</div><div class="detail-stat-num">${fmtNum(info.creator_count)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Preco Medio</div><div class="detail-stat-num">${fmtMoney(info.avg_price)}</div></div>
+      </div>
+      ${products.length ? `<div class="detail-section"><h4>Produtos da Loja</h4><div class="detail-list">${products.slice(0,8).map(pr => `
+        <div class="detail-list-item" style="cursor:pointer" onclick="closeDetail();openProductDetail('${esc(pr.product_id || pr.id || '')}')">
+          <img src="${esc(pr.image_url || pr.cover || '')}" onerror="this.style.display='none'" alt="">
+          <div><div style="font-weight:600;font-size:13px">${esc(pr.title || pr.product_name || '')}</div><div style="font-size:12px;color:var(--text-secondary)">Vendas: ${fmtNum(pr.sales_count)} · ${fmtMoney(pr.price)}</div></div>
+        </div>
+      `).join('')}</div></div>` : ''}
+    `;
+  } catch(e) { body.innerHTML = '<div class="empty-state"><p>Erro: '+esc(e.message)+'</p></div>'; }
+}
+
+/* ══════ BUSCA DE PRODUTOS ══════ */
+async function searchProducts() {
+  const q = document.getElementById('products-search').value.trim();
+  if (!q) { showToast('Digite um produto para buscar',''); return; }
+  const el = document.getElementById('products-results');
+  const ld = document.getElementById('products-loading');
+  el.innerHTML = ''; ld.style.display = 'block';
+  try {
+    const sort = document.getElementById('products-sort').value;
+    let url = '/api/search-products?keywords='+encodeURIComponent(q)+'&pagesize=10&country=BR';
+    if (sort) url += '&sort_by='+sort;
+    const r = await apiFetch(url);
+    ld.style.display = 'none';
+    const items = r.data?.list || r.data || [];
+    if (!items.length) { el.innerHTML = '<div class="empty-state"><p>Nenhum produto encontrado</p></div>'; return; }
+    el.innerHTML = items.map(p => `
+      <div class="result-card" onclick="openProductDetail('${esc(p.product_id || p.id || '')}')">
+        <div class="result-card-header">
+          <img class="result-card-img result-card-img-square" src="${esc(p.image_url || p.cover || '')}" onerror="this.style.display='none'" alt="">
+          <div>
+            <div class="result-card-name">${esc(p.title || p.product_name || 'Produto')}</div>
+            <div class="result-card-sub">${esc(p.shop_name || '')} · ${esc(p.category_name || '')}</div>
+          </div>
+        </div>
+        <div class="result-card-stats">
+          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value green">${fmtNum(p.sales_count || p.volume)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Faturamento</div><div class="result-card-stat-value blue">${fmtMoney(p.revenue || p.gmv)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Preco</div><div class="result-card-stat-value">${fmtMoney(p.price || p.current_price)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Creators</div><div class="result-card-stat-value yellow">${fmtNum(p.creator_count || 0)}</div></div>
+        </div>
+      </div>
+    `).join('');
+  } catch(e) { ld.style.display = 'none'; el.innerHTML = '<div class="empty-state"><p>Erro: '+esc(e.message)+'</p></div>'; }
+}
+
+/* ══════ BUSCA DE VIDEOS ══════ */
+async function searchVideos() {
+  const q = document.getElementById('videos-search').value.trim();
+  if (!q) { showToast('Digite um tema para buscar',''); return; }
+  const el = document.getElementById('videos-results');
+  const ld = document.getElementById('videos-loading');
+  el.innerHTML = ''; ld.style.display = 'block';
+  try {
+    const sort = document.getElementById('videos-sort').value;
+    let url = '/api/search-videos?keywords='+encodeURIComponent(q)+'&pagesize=10&country=BR';
+    if (sort) url += '&sort_by='+sort;
+    const r = await apiFetch(url);
+    ld.style.display = 'none';
+    const items = r.data?.list || r.data || [];
+    if (!items.length) { el.innerHTML = '<div class="empty-state"><p>Nenhum video encontrado</p></div>'; return; }
+    el.innerHTML = items.map(v => `
+      <div class="result-card" onclick="openVideoDetail('${esc(v.video_id || v.id || '')}')">
+        <div class="result-card-header">
+          <img class="result-card-img result-card-img-square" src="${esc(v.cover || v.cover_url || '')}" onerror="this.style.display='none'" alt="">
+          <div>
+            <div class="result-card-name">${esc(v.title || 'Video')}</div>
+            <div class="result-card-sub">@${esc(v.author_name || v.nickname || '')} · ${esc(v.publish_time || '')}</div>
+          </div>
+        </div>
+        <div class="result-card-stats">
+          <div class="result-card-stat"><div class="result-card-stat-label">Views</div><div class="result-card-stat-value">${fmtNum(v.views || v.play_count)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Likes</div><div class="result-card-stat-value green">${fmtNum(v.likes || v.digg_count)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value blue">${fmtNum(v.sales_count || v.volume)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">GMV</div><div class="result-card-stat-value yellow">${fmtMoney(v.gmv || v.revenue)}</div></div>
+        </div>
+      </div>
+    `).join('');
+  } catch(e) { ld.style.display = 'none'; el.innerHTML = '<div class="empty-state"><p>Erro: '+esc(e.message)+'</p></div>'; }
+}
+
+async function openVideoDetail(id) {
+  if (!id) return;
+  const body = document.getElementById('detail-body');
+  body.innerHTML = '<div class="loading-state"><div class="spinner"></div><p>Carregando video...</p></div>';
+  document.getElementById('detail-modal').classList.add('show');
+  try {
+    const r = await apiFetch('/api/video-detail/'+encodeURIComponent(id));
+    const d = r.detail || r.data || {};
+    const script = r.script || {};
+    const trends = r.trends || {};
+    body.innerHTML = `
+      <div class="detail-header">
+        <img class="detail-avatar" style="border-radius:var(--radius-sm)" src="${esc(d.cover || d.cover_url || '')}" onerror="this.style.display='none'" alt="">
+        <div>
+          <div class="detail-title">${esc(d.title || 'Video')}</div>
+          <div class="detail-subtitle">@${esc(d.author_name || d.nickname || '')} · ${esc(d.publish_time || '')}</div>
+        </div>
+      </div>
+      <div class="detail-stats-grid">
+        <div class="detail-stat-card"><div class="detail-stat-label">Views</div><div class="detail-stat-num">${fmtNum(d.views || d.play_count)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Likes</div><div class="detail-stat-num" style="color:var(--green)">${fmtNum(d.likes || d.digg_count)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Comentarios</div><div class="detail-stat-num">${fmtNum(d.comments || d.comment_count)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Shares</div><div class="detail-stat-num">${fmtNum(d.shares || d.share_count)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Vendas</div><div class="detail-stat-num" style="color:var(--blue)">${fmtNum(d.sales_count || d.volume)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">GMV</div><div class="detail-stat-num" style="color:var(--yellow)">${fmtMoney(d.gmv || d.revenue)}</div></div>
+      </div>
+      ${script.script_text || script.content ? `<div class="detail-section"><h4>Roteiro / Script</h4><div style="background:var(--bg);border-radius:var(--radius-sm);padding:16px;font-size:13px;line-height:1.6;white-space:pre-wrap">${esc(script.script_text || script.content || '')}</div></div>` : ''}
+      ${d.product_name || d.product_title ? `<div class="detail-section"><h4>Produto Vinculado</h4><div class="detail-list"><div class="detail-list-item"><div><div style="font-weight:600;font-size:13px">${esc(d.product_name || d.product_title)}</div><div style="font-size:12px;color:var(--text-secondary)">${fmtMoney(d.product_price)} · Vendas: ${fmtNum(d.product_sales)}</div></div></div></div></div>` : ''}
+    `;
+  } catch(e) { body.innerHTML = '<div class="empty-state"><p>Erro: '+esc(e.message)+'</p></div>'; }
+}
+
+/* ══════ TENDENCIAS DE MERCADO ══════ */
+async function searchCategories() {
+  const q = document.getElementById('market-search').value.trim();
+  if (!q) { loadMarketTrends(); return; }
+  const el = document.getElementById('market-results');
+  const ld = document.getElementById('market-loading');
+  el.innerHTML = ''; ld.style.display = 'block';
+  try {
+    const r = await apiFetch('/api/search-categories?keywords='+encodeURIComponent(q)+'&country=BR');
+    ld.style.display = 'none';
+    const items = r.data?.list || r.data || [];
+    if (!items.length) { el.innerHTML = '<div class="empty-state"><p>Nenhuma categoria encontrada</p></div>'; return; }
+    el.innerHTML = items.map(c => `
+      <div class="result-card">
+        <div class="result-card-header">
+          <div>
+            <div class="result-card-name">${esc(c.category_name || c.name || 'Categoria')}</div>
+            <div class="result-card-sub">ID: ${esc(c.category_id || c.id || '')}</div>
+          </div>
+        </div>
+        <div class="result-card-tags">
+          ${(c.sub_categories || []).slice(0,5).map(s => `<span class="result-tag">${esc(s.category_name || s.name || '')}</span>`).join('')}
+        </div>
+      </div>
+    `).join('');
+  } catch(e) { ld.style.display = 'none'; el.innerHTML = '<div class="empty-state"><p>Erro: '+esc(e.message)+'</p></div>'; }
+}
+
+async function loadMarketTrends() {
+  const el = document.getElementById('market-results');
+  const ld = document.getElementById('market-loading');
+  el.innerHTML = ''; ld.style.display = 'block';
+  try {
+    const r = await apiFetch('/api/market-trends?country=BR');
+    ld.style.display = 'none';
+    const ranking = r.ranking?.list || r.ranking || [];
+    const analysis = r.analysis || {};
+    if (!ranking.length) { el.innerHTML = '<div class="empty-state"><p>Sem dados de tendencia disponveis</p></div>'; return; }
+    el.innerHTML = ranking.map((c,i) => `
+      <div class="result-card">
+        <div class="result-card-header">
+          <div>
+            <div class="result-card-name"><span style="color:var(--accent);font-weight:800">#${i+1}</span> ${esc(c.category_name || c.name || 'Categoria')}</div>
+          </div>
+        </div>
+        <div class="result-card-stats">
+          <div class="result-card-stat"><div class="result-card-stat-label">Produtos</div><div class="result-card-stat-value">${fmtNum(c.product_count)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">GMV</div><div class="result-card-stat-value green">${fmtMoney(c.gmv || c.revenue)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value blue">${fmtNum(c.sales_count || c.volume)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Creators</div><div class="result-card-stat-value yellow">${fmtNum(c.creator_count)}</div></div>
+        </div>
+      </div>
+    `).join('');
+  } catch(e) { ld.style.display = 'none'; el.innerHTML = '<div class="empty-state"><p>Erro: '+esc(e.message)+'</p></div>'; }
 }
 </script>
 </body>

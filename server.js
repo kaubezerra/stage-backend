@@ -850,6 +850,291 @@ async function fastmossCall(uri, body = {}) {
 }
 
 // ════════════════════════════════════════════════════════
+//  FASTMOSS ENDPOINTS: Produtos em Alta, Busca, Mercado
+// ════════════════════════════════════════════════════════
+
+// --- Produtos em Alta (Top Selling) ---
+app.get('/api/trending-products', authMiddleware, async (req, res) => {
+  try {
+    const { category_id, date_type, date_value, page, pagesize, country, sort_by } = req.query;
+    const body = {
+      page: parseInt(page) || 1,
+      pagesize: Math.min(parseInt(pagesize) || 10, 10),
+      country: country || 'BR'
+    };
+    if (category_id) body.category_id = category_id;
+    if (date_type) body.date_type = date_type;
+    if (date_value) body.date_value = date_value;
+    if (sort_by) body.sort_by = sort_by;
+    const data = await fastmossCall('/product/v1/rankTopSelling', body);
+    res.json({ success: true, data });
+  } catch (err) {
+    console.error('[TrendingProducts]', err.message);
+    res.status(500).json({ error: 'Erro ao buscar produtos em alta', message: err.message });
+  }
+});
+
+// --- Busca de Produtos ---
+app.get('/api/search-products', authMiddleware, async (req, res) => {
+  try {
+    const { keywords, category_id, page, pagesize, country, sort_by, min_price, max_price } = req.query;
+    const body = {
+      page: parseInt(page) || 1,
+      pagesize: Math.min(parseInt(pagesize) || 10, 10),
+      country: country || 'BR'
+    };
+    if (keywords) body.keywords = keywords;
+    if (category_id) body.category_id = category_id;
+    if (sort_by) body.sort_by = sort_by;
+    if (min_price) body.min_price = parseFloat(min_price);
+    if (max_price) body.max_price = parseFloat(max_price);
+    const data = await fastmossCall('/product/v1/search', body);
+    res.json({ success: true, data });
+  } catch (err) {
+    console.error('[SearchProducts]', err.message);
+    res.status(500).json({ error: 'Erro ao buscar produtos', message: err.message });
+  }
+});
+
+// --- Detalhe do Produto ---
+app.get('/api/product-detail/:productId', authMiddleware, async (req, res) => {
+  try {
+    const { productId } = req.params;
+    const [info, overview, creators, videos] = await Promise.allSettled([
+      fastmossCall('/product/v1/detailInfo', { product_id: productId }),
+      fastmossCall('/product/v1/overview', { product_id: productId }),
+      fastmossCall('/product/v1/creatorAnalysis', { product_id: productId, page: 1, pagesize: 10 }),
+      fastmossCall('/product/v1/videoList', { product_id: productId, page: 1, pagesize: 10 })
+    ]);
+    res.json({
+      success: true,
+      data: {
+        info: info.status === 'fulfilled' ? info.value : null,
+        overview: overview.status === 'fulfilled' ? overview.value : null,
+        creators: creators.status === 'fulfilled' ? creators.value : null,
+        videos: videos.status === 'fulfilled' ? videos.value : null
+      }
+    });
+  } catch (err) {
+    console.error('[ProductDetail]', err.message);
+    res.status(500).json({ error: 'Erro ao buscar detalhes do produto', message: err.message });
+  }
+});
+
+// --- Pesquisa de Creators ---
+app.get('/api/search-creators', authMiddleware, async (req, res) => {
+  try {
+    const { keywords, page, pagesize, country, sort_by, category_id } = req.query;
+    const body = {
+      keywords: keywords || '',
+      page: parseInt(page) || 1,
+      pagesize: Math.min(parseInt(pagesize) || 10, 10),
+      country: country || 'BR'
+    };
+    if (sort_by) body.sort_by = sort_by;
+    if (category_id) body.category_id = category_id;
+    const data = await fastmossCall('/creator/v1/search', body);
+    res.json({ success: true, data });
+  } catch (err) {
+    console.error('[SearchCreators]', err.message);
+    res.status(500).json({ error: 'Erro ao buscar creators', message: err.message });
+  }
+});
+
+// --- Detalhe do Creator ---
+app.get('/api/creator-detail/:uid', authMiddleware, async (req, res) => {
+  try {
+    const { uid } = req.params;
+    const [profile, products, videoAnalysis, trends, cargo] = await Promise.allSettled([
+      fastmossCall('/creator/v1/profileOverview', { uid }),
+      fastmossCall('/creator/v1/productList', { uid, page: 1, pagesize: 10 }),
+      fastmossCall('/creator/v1/videoAnalysis', { uid, page: 1, pagesize: 10 }),
+      fastmossCall('/creator/v1/dataTrends', { uid, time_range_days: 28 }),
+      fastmossCall('/creator/v1/cargoSummary', { uid })
+    ]);
+    res.json({
+      success: true,
+      data: {
+        profile: profile.status === 'fulfilled' ? profile.value : null,
+        products: products.status === 'fulfilled' ? products.value : null,
+        videoAnalysis: videoAnalysis.status === 'fulfilled' ? videoAnalysis.value : null,
+        trends: trends.status === 'fulfilled' ? trends.value : null,
+        cargo: cargo.status === 'fulfilled' ? cargo.value : null
+      }
+    });
+  } catch (err) {
+    console.error('[CreatorDetail]', err.message);
+    res.status(500).json({ error: 'Erro ao buscar detalhes do creator', message: err.message });
+  }
+});
+
+// --- Explorador de Lojas (Busca) ---
+app.get('/api/search-shops', authMiddleware, async (req, res) => {
+  try {
+    const { keywords, page, pagesize, country, sort_by } = req.query;
+    const body = {
+      keywords: keywords || '',
+      page: parseInt(page) || 1,
+      pagesize: Math.min(parseInt(pagesize) || 10, 10),
+      country: country || 'BR'
+    };
+    if (sort_by) body.sort_by = sort_by;
+    const data = await fastmossCall('/shop/v1/search', body);
+    res.json({ success: true, data });
+  } catch (err) {
+    console.error('[SearchShops]', err.message);
+    res.status(500).json({ error: 'Erro ao buscar lojas', message: err.message });
+  }
+});
+
+// --- Detalhe da Loja ---
+app.get('/api/shop-detail/:shopId', authMiddleware, async (req, res) => {
+  try {
+    const { shopId } = req.params;
+    const [info, products, sales, creators, trends] = await Promise.allSettled([
+      fastmossCall('/shop/v1/baseInfo', { shop_id: shopId }),
+      fastmossCall('/shop/v1/productAnalysis', { shop_id: shopId, page: 1, pagesize: 10 }),
+      fastmossCall('/shop/v1/saleAnalysis', { shop_id: shopId }),
+      fastmossCall('/shop/v1/creatorAnalysis', { shop_id: shopId, page: 1, pagesize: 10 }),
+      fastmossCall('/shop/v1/dataTrends', { shop_id: shopId, time_range_days: 28 })
+    ]);
+    res.json({
+      success: true,
+      data: {
+        info: info.status === 'fulfilled' ? info.value : null,
+        products: products.status === 'fulfilled' ? products.value : null,
+        sales: sales.status === 'fulfilled' ? sales.value : null,
+        creators: creators.status === 'fulfilled' ? creators.value : null,
+        trends: trends.status === 'fulfilled' ? trends.value : null
+      }
+    });
+  } catch (err) {
+    console.error('[ShopDetail]', err.message);
+    res.status(500).json({ error: 'Erro ao buscar detalhes da loja', message: err.message });
+  }
+});
+
+// --- Tendencias de Mercado (Categorias) ---
+app.get('/api/market-trends', authMiddleware, async (req, res) => {
+  try {
+    const { category_id, country } = req.query;
+    const baseBody = { country: country || 'BR' };
+    if (category_id) baseBody.category_id = category_id;
+    const [ranking, analysis] = await Promise.allSettled([
+      fastmossCall('/market/v1/categoryRanking', { ...baseBody, page: 1, pagesize: 10 }),
+      category_id ? fastmossCall('/market/v1/categoryAnalysis', { category_id, country: country || 'BR' }) : Promise.resolve(null)
+    ]);
+    res.json({
+      success: true,
+      data: {
+        ranking: ranking.status === 'fulfilled' ? ranking.value : null,
+        analysis: analysis.status === 'fulfilled' ? analysis.value : null
+      }
+    });
+  } catch (err) {
+    console.error('[MarketTrends]', err.message);
+    res.status(500).json({ error: 'Erro ao buscar tendencias de mercado', message: err.message });
+  }
+});
+
+// --- Busca de Categorias (helper) ---
+app.get('/api/search-categories', authMiddleware, async (req, res) => {
+  try {
+    const { keywords, country } = req.query;
+    const data = await fastmossCall('/product/v1/searchCategoryByWords', {
+      keywords: keywords || '',
+      country: country || 'BR'
+    });
+    res.json({ success: true, data });
+  } catch (err) {
+    console.error('[SearchCategories]', err.message);
+    res.status(500).json({ error: 'Erro ao buscar categorias', message: err.message });
+  }
+});
+
+// --- Busca de Videos ---
+app.get('/api/search-videos', authMiddleware, async (req, res) => {
+  try {
+    const { keywords, page, pagesize, country, sort_by } = req.query;
+    const body = {
+      keywords: keywords || '',
+      page: parseInt(page) || 1,
+      pagesize: Math.min(parseInt(pagesize) || 10, 10),
+      country: country || 'BR'
+    };
+    if (sort_by) body.sort_by = sort_by;
+    const data = await fastmossCall('/video/v1/search', body);
+    res.json({ success: true, data });
+  } catch (err) {
+    console.error('[SearchVideos]', err.message);
+    res.status(500).json({ error: 'Erro ao buscar videos', message: err.message });
+  }
+});
+
+// --- Detalhe do Video ---
+app.get('/api/video-detail/:videoId', authMiddleware, async (req, res) => {
+  try {
+    const { videoId } = req.params;
+    const [detail, trends, script] = await Promise.allSettled([
+      fastmossCall('/video/v1/detailAnalysis', { video_id: videoId }),
+      fastmossCall('/video/v1/dataTrends', { video_id: videoId }),
+      fastmossCall('/video/v1/scriptInfo', { video_id: videoId })
+    ]);
+    res.json({
+      success: true,
+      data: {
+        detail: detail.status === 'fulfilled' ? detail.value : null,
+        trends: trends.status === 'fulfilled' ? trends.value : null,
+        script: script.status === 'fulfilled' ? script.value : null
+      }
+    });
+  } catch (err) {
+    console.error('[VideoDetail]', err.message);
+    res.status(500).json({ error: 'Erro ao buscar detalhes do video', message: err.message });
+  }
+});
+
+// --- Ranking de Creators (Top E-commerce) ---
+app.get('/api/top-creators', authMiddleware, async (req, res) => {
+  try {
+    const { date_type, date_value, page, pagesize, country, category_id } = req.query;
+    const body = {
+      page: parseInt(page) || 1,
+      pagesize: Math.min(parseInt(pagesize) || 10, 10),
+      country: country || 'BR'
+    };
+    if (date_type) body.date_type = date_type;
+    if (date_value) body.date_value = date_value;
+    if (category_id) body.category_id = category_id;
+    const data = await fastmossCall('/creator/v1/rankTopEcommerce', body);
+    res.json({ success: true, data });
+  } catch (err) {
+    console.error('[TopCreators]', err.message);
+    res.status(500).json({ error: 'Erro ao buscar ranking de creators', message: err.message });
+  }
+});
+
+// --- Ranking de Lojas (Top Selling) ---
+app.get('/api/top-shops', authMiddleware, async (req, res) => {
+  try {
+    const { date_type, date_value, page, pagesize, country, category_id } = req.query;
+    const body = {
+      page: parseInt(page) || 1,
+      pagesize: Math.min(parseInt(pagesize) || 10, 10),
+      country: country || 'BR'
+    };
+    if (date_type) body.date_type = date_type;
+    if (date_value) body.date_value = date_value;
+    if (category_id) body.category_id = category_id;
+    const data = await fastmossCall('/shop/v1/rankTopSelling', body);
+    res.json({ success: true, data });
+  } catch (err) {
+    console.error('[TopShops]', err.message);
+    res.status(500).json({ error: 'Erro ao buscar ranking de lojas', message: err.message });
+  }
+});
+
+// ════════════════════════════════════════════════════════
 //  REPORT: FastMoss + Anthropic Haiku
 // ════════════════════════════════════════════════════════
 app.get('/api/report/:openId', authMiddleware, async (req, res) => {
@@ -1009,7 +1294,11 @@ app.get('/api/report/:openId', authMiddleware, async (req, res) => {
       if (aiRes.data?.error) {
         console.error('[Report] Anthropic API error:', JSON.stringify(aiRes.data.error));
       }
-      reportText = aiRes.data?.content?.[0]?.text || '';
+      // Haiku 5.5 has adaptive thinking: content may be [{type:"thinking",...},{type:"text",text:"..."}]
+      const contentBlocks = aiRes.data?.content || [];
+      const textBlock = contentBlocks.find(b => b.type === 'text');
+      reportText = textBlock?.text || '';
+      console.log('[Report] Content blocks types:', contentBlocks.map(b => b.type));
       if (!reportText) {
         console.error('[Report] Empty report text. Full response:', JSON.stringify(aiRes.data).substring(0, 500));
         reportText = 'Nao foi possivel gerar o relatorio. A API retornou resposta vazia.';
