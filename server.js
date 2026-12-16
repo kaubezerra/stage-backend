@@ -854,14 +854,17 @@ async function fastmossCall(uri, body = {}) {
 // ════════════════════════════════════════════════════════
 app.get('/api/report/:openId', authMiddleware, async (req, res) => {
   try {
-    if (req.user.plan !== 'pro') {
-      return res.status(403).json({ error: 'Recurso exclusivo do plano PRO', upgrade: true });
-    }
+    // TODO: reativar gate de plano quando Cakto checkout estiver integrado
+    // if (req.user.plan !== 'pro') {
+    //   return res.status(403).json({ error: 'Recurso exclusivo do plano PRO', upgrade: true });
+    // }
 
     const { openId } = req.params;
     const username = req.query.username || '';
+    console.log(`[Report] Starting for openId=${openId}, username=${username}, plan=${req.user.plan}`);
 
     if (!ANTHROPIC_API_KEY) {
+      console.error('[Report] ANTHROPIC_API_KEY not configured');
       return res.status(500).json({ error: 'Anthropic API not configured' });
     }
 
@@ -1009,8 +1012,9 @@ app.get('/api/report/:openId', authMiddleware, async (req, res) => {
     });
 
   } catch (err) {
-    console.error('[Report] Error:', err.response?.data || err.message);
-    res.status(500).json({ error: 'Erro ao gerar relatorio', message: err.message });
+    console.error('[Report] Error:', JSON.stringify(err.response?.data || err.message));
+    console.error('[Report] Stack:', err.stack?.split('\n').slice(0,3).join(' | '));
+    res.status(500).json({ error: 'Erro ao gerar relatorio', message: err.message, details: err.response?.data });
   }
 });
 
