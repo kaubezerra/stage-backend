@@ -16,7 +16,6 @@ const CLIENT_SECRET = process.env.TIKTOK_CLIENT_SECRET;
 const TIKTOK_API = 'https://open.tiktokapis.com';
 const JWT_SECRET = process.env.JWT_SECRET || 'stage-mvp-secret-change-me';
 const CAKTO_WEBHOOK_SECRET = process.env.CAKTO_WEBHOOK_SECRET || '';
-const FASTMOSS_CLIENT_ID = process.env.FASTMOSS_CLIENT_ID || '';
 const FASTMOSS_CLIENT_SECRET = process.env.FASTMOSS_CLIENT_SECRET || '';
 const FASTMOSS_BASE_URL = 'https://openapi.fastmoss.com';
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || '';
@@ -148,43 +147,26 @@ app.get('/api/health', (req, res) => {
     configured: !!(CLIENT_KEY && CLIENT_SECRET),
     supabase: !!process.env.SUPABASE_URL,
     fastmoss: {
-      client_id: FASTMOSS_CLIENT_ID || '(empty)',
       secret_set: !!FASTMOSS_CLIENT_SECRET,
-      secret_len: FASTMOSS_CLIENT_SECRET ? FASTMOSS_CLIENT_SECRET.length : 0
+      secret_len: FASTMOSS_CLIENT_SECRET ? FASTMOSS_CLIENT_SECRET.length : 0,
+      auth_mode: 'bearer'
     },
     anthropic: !!ANTHROPIC_API_KEY,
     timestamp: new Date().toISOString()
   });
 });
 
-// Temporary debug: test FastMoss API call
+// Debug: test FastMoss API (Bearer auth)
 app.get('/api/debug/fastmoss-test', async (req, res) => {
   try {
-    // Step 1: test token exchange
-    const tokenRes = await axios.post(`${FASTMOSS_BASE_URL}/v1/token`, {
-      client_id: FASTMOSS_CLIENT_ID,
-      client_secret: FASTMOSS_CLIENT_SECRET
-    });
-    const tokenRaw = JSON.stringify(tokenRes.data).substring(0, 500);
-
-    // Step 2: extract token
-    const d = tokenRes.data?.data || tokenRes.data;
-    const token = d.access_token || d.token || d.accessToken;
-
-    if (!token) {
-      return res.json({ success: false, step: 'token', tokenRaw, msg: 'No token found in response' });
-    }
-
-    // Step 3: test API call with token
     const testBody = { page: 1, pagesize: 1, country: 'BR' };
-    const uri = '/product/v1/rankTopSelling';
-    const timestamp = Math.floor(Date.now() / 1000);
-    const sign = fastmossSign(uri, testBody);
-    const r = await axios.post(`${FASTMOSS_BASE_URL}${uri}`, testBody, {
-      params: { client_id: FASTMOSS_CLIENT_ID, access_token: token, timestamp, sign, signature_version: 2 },
-      headers: { 'Content-Type': 'application/json' }
+    const r = await axios.post(`${FASTMOSS_BASE_URL}/creator/v1/categoryInfo`, testBody, {
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${FASTMOSS_CLIENT_SECRET}`
+      }
     });
-    res.json({ success: true, step: 'api_call', tokenRaw, code: r.data?.code, sample: JSON.stringify(r.data).substring(0, 300) });
+    res.json({ success: true, auth: 'bearer', code: r.data?.code, sample: JSON.stringify(r.data).substring(0, 500) });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message, response_data: err.response?.data ? JSON.stringify(err.response.data).substring(0, 500) : null });
   }
@@ -842,49 +824,17 @@ app.post('/api/proxy', authMiddleware, async (req, res) => {
 // ════════════════════════════════════════════════════════
 //  FASTMOSS API CLIENT
 // ════════════════════════════════════════════════════════
-let fastmossToken = null;
-let fastmossTokenExpiry = 0;
-
-async function getFastmossToken() {
-  if (fastmossToken && Date.now() < fastmossTokenExpiry) return fastmossToken;
-  if (!FASTMOSS_CLIENT_ID || !FASTMOSS_CLIENT_SECRET) {
-    throw new Error('FastMoss credentials not configured');
-  }
-  const res = await axios.post(`${FASTMOSS_BASE_URL}/v1/token`, {
-    client_id: FASTMOSS_CLIENT_ID,
-    client_secret: FASTMOSS_CLIENT_SECRET
-  });
-  const d = res.data?.data || res.data;
-  const token = d.access_token || d.token || d.accessToken;
-  if (!token) throw new Error('Token not in response: ' + JSON.stringify(res.data).substring(0, 500));
-  fastmossToken = token;
-  fastmossTokenExpiry = (d.expire_at || (Date.now() / 1000 + 3500)) * 1000;
-  return fastmossToken;
-}
-
-function fastmossSign(uri, body) {
-  const bodyStr = JSON.stringify(body);
-  const raw = `${FASTMOSS_CLIENT_SECRET}|${uri}|${bodyStr}|${FASTMOSS_CLIENT_SECRET}`;
-  return crypto.createHash('sha256').update(raw, 'utf8').digest('hex');
-}
-
 async function fastmossCall(uri, body = {}) {
-  const token = await getFastmossToken();
-  const timestamp = Math.floor(Date.now() / 1000);
-  const sign = fastmossSign(uri, body);
+  if (!FASTMOSS_CLIENT_SECRET) throw new Error('FastMoss secret not configured');
   const url = `${FASTMOSS_BASE_URL}${uri}`;
   const res = await axios.post(url, body, {
-    params: {
-      client_id: FASTMOSS_CLIENT_ID,
-      access_token: token,
-      timestamp,
-      sign,
-      signature_version: 2
-    },
-    headers: { 'Content-Type': 'application/json' }
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${FASTMOSS_CLIENT_SECRET}`
+    }
   });
   if (res.data?.code !== 0) {
-    console.warn('[FastMoss] API error:', res.data?.msg, 'uri:', uri);
+    console.warn('[FastMoss] API error:', res.data?.code, res.data?.message, 'uri:', uri);
   }
   return res.data?.data || {};
 }
@@ -1235,8 +1185,8 @@ app.get('/api/report/:openId', authMiddleware, async (req, res) => {
     let fmVideoAnalysis = null;
     let fmTrends = null;
 
-    console.log('[Report] FastMoss check: client_id=' + (FASTMOSS_CLIENT_ID ? 'SET' : 'EMPTY') + ', secret=' + (FASTMOSS_CLIENT_SECRET ? 'SET(' + FASTMOSS_CLIENT_SECRET.length + ')' : 'EMPTY') + ', username=' + username);
-    if (FASTMOSS_CLIENT_ID && FASTMOSS_CLIENT_SECRET && username) {
+    console.log('[Report] FastMoss check: secret=' + (FASTMOSS_CLIENT_SECRET ? 'SET(' + FASTMOSS_CLIENT_SECRET.length + ')' : 'EMPTY') + ', username=' + username);
+    if (FASTMOSS_CLIENT_SECRET && username) {
       try {
         // Search creator by username to get UID
         console.log('[Report] FastMoss: searching creator...');
