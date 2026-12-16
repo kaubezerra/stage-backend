@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const axios = require('axios');
 const crypto = require('crypto');
+const path = require('path');
 const QRCode = require('qrcode');
 const { createClient } = require('@supabase/supabase-js');
 
@@ -42,7 +43,7 @@ app.use('/api/webhook/cakto', express.raw({ type: 'application/json' }));
 app.use(express.json());
 
 // ── Serve frontend ─────────────────────────────────────
-app.use(express.static('public'));
+app.use(express.static(path.join(__dirname, 'public')));
 
 // ════════════════════════════════════════════════════════
 //  JWT AUTH HELPERS
@@ -789,6 +790,11 @@ app.post('/api/proxy', authMiddleware, async (req, res) => {
       details: err.response?.data || err.message
     });
   }
+});
+
+// ── Catch-all: serve frontend for non-API routes ───────
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
 // ── Start ──────────────────────────────────────────────
