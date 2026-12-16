@@ -147,8 +147,25 @@ app.get('/api/health', (req, res) => {
     status: 'ok',
     configured: !!(CLIENT_KEY && CLIENT_SECRET),
     supabase: !!process.env.SUPABASE_URL,
+    fastmoss: {
+      client_id: FASTMOSS_CLIENT_ID || '(empty)',
+      secret_set: !!FASTMOSS_CLIENT_SECRET,
+      secret_len: FASTMOSS_CLIENT_SECRET ? FASTMOSS_CLIENT_SECRET.length : 0
+    },
+    anthropic: !!ANTHROPIC_API_KEY,
     timestamp: new Date().toISOString()
   });
+});
+
+// Temporary debug: test FastMoss token
+app.get('/api/debug/fastmoss-token', async (req, res) => {
+  try {
+    fastmossToken = null; fastmossTokenExpiry = 0; // force refresh
+    const token = await getFastmossToken();
+    res.json({ success: true, token_prefix: token.substring(0, 10) + '...', expires: new Date(fastmossTokenExpiry).toISOString() });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message, response_data: err.response?.data || null });
+  }
 });
 
 // ════════════════════════════════════════════════════════
@@ -809,17 +826,31 @@ let fastmossTokenExpiry = 0;
 async function getFastmossToken() {
   if (fastmossToken && Date.now() < fastmossTokenExpiry) return fastmossToken;
   if (!FASTMOSS_CLIENT_ID || !FASTMOSS_CLIENT_SECRET) {
+    console.error('[FastMoss] Missing credentials. CLIENT_ID:', FASTMOSS_CLIENT_ID ? 'set' : 'EMPTY', 'CLIENT_SECRET:', FASTMOSS_CLIENT_SECRET ? 'set(' + FASTMOSS_CLIENT_SECRET.length + ' chars)' : 'EMPTY');
     throw new Error('FastMoss credentials not configured');
   }
-  const res = await axios.post(`${FASTMOSS_BASE_URL}/v1/token`, {
-    client_id: FASTMOSS_CLIENT_ID,
-    client_secret: FASTMOSS_CLIENT_SECRET
-  });
-  const d = res.data?.data || res.data;
-  if (!d.access_token) throw new Error('FastMoss token request failed');
-  fastmossToken = d.access_token;
-  fastmossTokenExpiry = (d.expire_at || (Date.now() / 1000 + 3600)) * 1000;
-  return fastmossToken;
+  console.log('[FastMoss] Requesting token with client_id:', FASTMOSS_CLIENT_ID);
+  try {
+    const res = await axios.post(`${FASTMOSS_BASE_URL}/v1/token`, {
+      client_id: FASTMOSS_CLIENT_ID,
+      client_secret: FASTMOSS_CLIENT_SECRET
+    });
+    console.log('[FastMoss] Token response status:', res.status, 'body:', JSON.stringify(res.data).substring(0, 500));
+    const d = res.data?.data || res.data;
+    const token = d.access_token || d.token || d.accessToken;
+    if (!token) throw new Error('FastMoss token not found in response: ' + JSON.stringify(res.data).substring(0, 300));
+    fastmossToken = token;
+    fastmossTokenExpiry = (d.expire_at || d.expires_at || d.expireAt || (Date.now() / 1000 + 3600)) * 1000;
+    console.log('[FastMoss] Token obtained, expires at:', new Date(fastmossTokenExpiry).toISOString());
+    return fastmossToken;
+  } catch (err) {
+    if (err.response) {
+      console.error('[FastMoss] Token error response:', err.response.status, JSON.stringify(err.response.data).substring(0, 500));
+    } else {
+      console.error('[FastMoss] Token request error:', err.message);
+    }
+    throw err;
+  }
 }
 
 function fastmossSign(uri, body) {
