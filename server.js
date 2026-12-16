@@ -172,6 +172,20 @@ app.get('/api/debug/fastmoss-test', async (req, res) => {
   }
 });
 
+// Debug: raw FastMoss response for any endpoint
+app.get('/api/debug/fastmoss-raw', async (req, res) => {
+  try {
+    const uri = req.query.uri || '/product/v1/search';
+    const body = req.query.body ? JSON.parse(req.query.body) : { keywords: '', page: 1, pagesize: 2, country: 'BR', sort_by: 'volume_desc' };
+    const r = await axios.post(`${FASTMOSS_BASE_URL}${uri}`, body, {
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${FASTMOSS_CLIENT_SECRET}` }
+    });
+    res.json(r.data);
+  } catch (err) {
+    res.status(500).json({ error: err.message, data: err.response?.data });
+  }
+});
+
 // ════════════════════════════════════════════════════════
 //  AUTH: REGISTER
 // ════════════════════════════════════════════════════════
