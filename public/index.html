@@ -747,7 +747,8 @@ function updateAnalysisPage() {
 
   if (currentUser.plan !== 'pro') { locked.style.display = 'block'; return; }
   if (tiktokAccounts.length === 0) { noTiktok.style.display = 'block'; return; }
-  if (!analysisLoaded) loadAnalysis(tiktokAccounts[0].open_id);
+  if (analysisLoaded) { results.style.display = 'block'; return; }
+  loadAnalysis(tiktokAccounts[0].open_id);
 }
 
 async function loadAnalysis(openId) {
@@ -755,7 +756,7 @@ async function loadAnalysis(openId) {
   const results = document.getElementById('analysis-results');
   loading.style.display = 'block';
   try {
-    const data = await apiFetch('/api/analysis/' + openId);
+    const data = await apiFetch('/api/analysis/' + encodeURIComponent(openId));
     renderAnalysis(data);
     results.style.display = 'block';
     analysisLoaded = true;
