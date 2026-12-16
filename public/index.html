@@ -546,7 +546,7 @@ a { color:var(--accent); text-decoration:none; }
     <div id="pg-dashboard" class="page active">
       <div class="page-header">
         <h2>Dashboard</h2>
-        <p>Visao geral da sua conta</p>
+        <p>Visao geral e inteligencia de mercado TikTok Shop Brasil</p>
       </div>
 
       <div id="upgrade-banner" class="upgrade-banner" style="display:none">
@@ -583,6 +583,18 @@ a { color:var(--accent); text-decoration:none; }
           <button class="btn btn-outline btn-sm" onclick="navTo('analysis')">Analisar Perfil</button>
           <button class="btn btn-outline btn-sm" onclick="navTo('multiplier')">Multiplicar Videos</button>
         </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">Produtos em Alta (Brasil - Semana)</span></div>
+        <div id="dash-products-loading" class="loading-state" style="display:none"><div class="spinner"></div></div>
+        <div id="dash-products" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">Top 10 Lojas do Mes (Brasil)</span></div>
+        <div id="dash-shops-loading" class="loading-state" style="display:none"><div class="spinner"></div></div>
+        <div id="dash-shops" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px"></div>
       </div>
     </div>
 
@@ -1034,6 +1046,7 @@ function navTo(page) {
   document.querySelectorAll('.nav-item[data-page="' + page + '"]').forEach(n => n.classList.add('active'));
   if (page === 'analysis') updateAnalysisPage();
   if (page === 'connect') updateConnectPage();
+  if (page === 'dashboard') loadDashboard();
 }
 
 function showPage(id) {
@@ -1362,11 +1375,98 @@ function fmtNum(n) {
   if (n >= 1e3) return (n/1e3).toFixed(1) + 'K';
   return n.toLocaleString('pt-BR');
 }
-function fmtMoney(n) {
-  if (!n && n !== 0) return '-';
-  return 'US$ ' + Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+function fmtMoney(n, currency) {
+  if (n == null || n === '' || n === undefined) return '-';
+  let v = Number(n);
+  if (isNaN(v)) return '-';
+  // FastMoss returns prices in centavos (minor units)
+  if (v > 0) v = v / 100;
+  const prefix = (currency === 'BRL' || !currency) ? 'R$ ' : (currency + ' ');
+  return prefix + v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 }
+function fmtGmv(n) {
+  if (n == null || n === '' || n === undefined) return '-';
+  let v = Number(n);
+  if (isNaN(v)) return '-';
+  if (v > 0) v = v / 100;
+  return 'R$ ' + v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+// Filter array to only BR region items
+function filterBR(items) {
+  if (!items || !items.length) return items;
+  const br = items.filter(i => !i.region || i.region === 'BR' || i.region === 'br');
+  return br.length ? br : items; // fallback to all if none match
+}
+// Cache for search results to use as detail fallback
+const _cache = {};
 function closeDetail() { document.getElementById('detail-modal').classList.remove('show'); }
+
+/* ══════ DASHBOARD ══════ */
+let dashLoaded = false;
+async function loadDashboard() {
+  if (dashLoaded) return;
+  dashLoaded = true;
+  // Load top products of the week
+  const pEl = document.getElementById('dash-products');
+  const pLd = document.getElementById('dash-products-loading');
+  pLd.style.display = 'block';
+  try {
+    const r = await apiFetch('/api/search-products?keywords=&pagesize=10&country=BR&sort_by=volume_desc');
+    const items = filterBR(r.data?.list || r.data || []).slice(0,10);
+    pLd.style.display = 'none';
+    if (!items.length) { pEl.innerHTML = '<div class="empty-state"><p>Sem dados</p></div>'; }
+    else { pEl.innerHTML = items.map((p,i) => `
+      <div class="result-card" onclick="openProductDetail('${esc(p.product_id||p.id||'')}')">
+        <div class="result-card-header">
+          <img class="result-card-img result-card-img-square" src="${esc(p.cover||'')}" onerror="this.style.display='none'" alt="">
+          <div>
+            <div class="result-card-name"><span style="color:var(--accent);font-weight:800">#${i+1}</span> ${esc(p.title||'Produto')}</div>
+            <div class="result-card-sub">${esc((p.shop||{}).shop_name||p.category||'')}</div>
+          </div>
+        </div>
+        <div class="result-card-stats">
+          <div class="result-card-stat"><div class="result-card-stat-label">Vendas 7d</div><div class="result-card-stat-value green">${fmtNum(p.day7_units_sold||p.total_units_sold)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">GMV 7d</div><div class="result-card-stat-value blue">${fmtGmv(p.day7_gmv||p.total_gmv)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Preco</div><div class="result-card-stat-value">${fmtMoney(p.price, p.currency)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Comissao</div><div class="result-card-stat-value yellow">${p.commission_rate ? p.commission_rate+'%' : '-'}</div></div>
+        </div>
+      </div>
+    `).join(''); }
+  } catch(e) { pLd.style.display = 'none'; pEl.innerHTML = '<div class="empty-state"><p>Erro: '+esc(e.message)+'</p></div>'; }
+
+  // Load top shops of the month
+  const sEl = document.getElementById('dash-shops');
+  const sLd = document.getElementById('dash-shops-loading');
+  sLd.style.display = 'block';
+  try {
+    const r = await apiFetch('/api/top-shops?pagesize=10&country=BR');
+    let items = filterBR(r.data?.list || r.data || []).slice(0,10);
+    // If ranking empty, fallback to search
+    if (!items.length) {
+      const r2 = await apiFetch('/api/search-shops?keywords=&pagesize=10&country=BR');
+      items = filterBR(r2.data?.list || r2.data || []).slice(0,10);
+    }
+    sLd.style.display = 'none';
+    if (!items.length) { sEl.innerHTML = '<div class="empty-state"><p>Sem dados</p></div>'; }
+    else { sEl.innerHTML = items.map((s,i) => `
+      <div class="result-card" onclick="openShopDetail('${esc(s.shop_id||s.id||'')}')">
+        <div class="result-card-header">
+          <img class="result-card-img" src="${esc(s.logo||s.avatar||'')}" onerror="this.style.display='none'" alt="">
+          <div>
+            <div class="result-card-name"><span style="color:var(--accent);font-weight:800">#${i+1}</span> ${esc(s.shop_name||s.name||'Loja')}</div>
+            <div class="result-card-sub">${esc(s.region||s.country||'BR')}</div>
+          </div>
+        </div>
+        <div class="result-card-stats">
+          <div class="result-card-stat"><div class="result-card-stat-label">Produtos</div><div class="result-card-stat-value">${fmtNum(s.product_count)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">GMV</div><div class="result-card-stat-value green">${fmtGmv(s.total_gmv||s.gmv)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value blue">${fmtNum(s.total_units_sold||s.sales_count)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Avaliacao</div><div class="result-card-stat-value yellow">${s.product_rating||s.rating||'-'} ★</div></div>
+        </div>
+      </div>
+    `).join(''); }
+  } catch(e) { sLd.style.display = 'none'; sEl.innerHTML = '<div class="empty-state"><p>Erro: '+esc(e.message)+'</p></div>'; }
+}
 
 /* ══════ PRODUTOS EM ALTA ══════ */
 async function loadTrendingProducts() {
@@ -1375,14 +1475,9 @@ async function loadTrendingProducts() {
   el.innerHTML = ''; ld.style.display = 'block';
   try {
     const period = document.getElementById('trending-period').value;
-    let r = await apiFetch('/api/trending-products?date_type=' + period + '&pagesize=10&country=BR');
-    let items = r.data?.list || r.data || [];
-    if (!items.length) {
-      // Fallback: ranking vazio (creditos), tenta search generico ordenado por vendas
-      r = await apiFetch('/api/search-products?keywords=&pagesize=10&country=BR&sort_by=volume_desc');
-      items = r.data?.list || r.data || [];
-    }
+    const r = await apiFetch('/api/trending-products?date_type=' + period + '&pagesize=10&country=BR');
     ld.style.display = 'none';
+    const items = filterBR(r.data?.list || r.data || []);
     if (!items.length) { el.innerHTML = '<div class="empty-state"><p>Nenhum produto encontrado</p></div>'; return; }
     el.innerHTML = items.map(p => `
       <div class="result-card" onclick="openProductDetail('${esc(p.product_id || p.id || '')}')">
@@ -1394,10 +1489,10 @@ async function loadTrendingProducts() {
           </div>
         </div>
         <div class="result-card-stats">
-          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value green">${fmtNum(p.total_units_sold || p.sales_count || p.volume || p.sold_count)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">Faturamento</div><div class="result-card-stat-value blue">${fmtMoney(p.total_gmv || p.revenue || p.gmv)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">Preco</div><div class="result-card-stat-value">${fmtMoney(p.price || p.floor_price || p.current_price)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">Creators</div><div class="result-card-stat-value yellow">${fmtNum(p.creator_count || p.authors_count || 0)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value green">${fmtNum(p.total_units_sold||p.day7_units_sold||p.sales_count||p.volume)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Faturamento</div><div class="result-card-stat-value blue">${fmtGmv(p.total_gmv||p.day7_gmv||p.revenue)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Preco</div><div class="result-card-stat-value">${fmtMoney(p.price||p.floor_price, p.currency)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Creators</div><div class="result-card-stat-value yellow">${fmtNum(p.creator_count||0)}</div></div>
         </div>
       </div>
     `).join('');
@@ -1425,10 +1520,10 @@ async function searchTrendingProducts() {
           </div>
         </div>
         <div class="result-card-stats">
-          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value green">${fmtNum(p.total_units_sold || p.sales_count || p.volume)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">Faturamento</div><div class="result-card-stat-value blue">${fmtMoney(p.total_gmv || p.revenue || p.gmv)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">Preco</div><div class="result-card-stat-value">${fmtMoney(p.price || p.floor_price || p.current_price)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">Creators</div><div class="result-card-stat-value yellow">${fmtNum(p.creator_count || p.authors_count || 0)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value green">${fmtNum(p.total_units_sold||p.day7_units_sold||p.sales_count)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Faturamento</div><div class="result-card-stat-value blue">${fmtGmv(p.total_gmv||p.day7_gmv)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Preco</div><div class="result-card-stat-value">${fmtMoney(p.price||p.floor_price, p.currency)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Creators</div><div class="result-card-stat-value yellow">${fmtNum(p.creator_count||0)}</div></div>
         </div>
       </div>
     `).join('');
@@ -1469,7 +1564,8 @@ async function openProductDetail(id) {
   document.getElementById('detail-modal').classList.add('show');
   try {
     const r = await apiFetch('/api/product-detail/'+encodeURIComponent(id));
-    const d = r.data?.info || {};
+    const fb = _cache['product_'+id] || {}; // fallback from search
+    const d = Object.keys(r.data?.info||{}).length ? r.data.info : fb;
     const ov = r.data?.overview || {};
     const creators = r.data?.creators?.list || r.data?.creators || [];
     const videos = r.data?.videos?.list || r.data?.videos || [];
@@ -1481,20 +1577,20 @@ async function openProductDetail(id) {
 
     const overviewHtml = `
       <div class="detail-stats-grid">
-        <div class="detail-stat-card"><div class="detail-stat-label">Vendas Total</div><div class="detail-stat-num" style="color:var(--green)">${fmtNum(ov.total_sales || d.sales_count || d.volume)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Faturamento</div><div class="detail-stat-num" style="color:var(--blue)">${fmtMoney(ov.total_revenue || d.revenue || d.gmv)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Preco</div><div class="detail-stat-num">${fmtMoney(d.price || d.current_price || d.min_price)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Avaliacao</div><div class="detail-stat-num" style="color:var(--yellow)">${d.rating || d.star || '-'} ★</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Creators</div><div class="detail-stat-num">${fmtNum(ov.creator_count || d.creator_count)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Videos</div><div class="detail-stat-num">${fmtNum(ov.video_count || d.video_count)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Comissao</div><div class="detail-stat-num" style="color:var(--accent)">${d.commission_rate ? d.commission_rate+'%' : (d.commission ? d.commission+'%' : '-')}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Reviews</div><div class="detail-stat-num">${fmtNum(d.review_count || d.reviews)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Vendas Total</div><div class="detail-stat-num" style="color:var(--green)">${fmtNum(ov.total_sales||d.total_units_sold||d.sales_count||fb.total_units_sold)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Faturamento</div><div class="detail-stat-num" style="color:var(--blue)">${fmtGmv(ov.total_revenue||d.total_gmv||fb.total_gmv)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Preco</div><div class="detail-stat-num">${fmtMoney(d.price||fb.price, d.currency||fb.currency)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Avaliacao</div><div class="detail-stat-num" style="color:var(--yellow)">${d.product_rating||d.rating||fb.product_rating||'-'} ★</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Creators</div><div class="detail-stat-num">${fmtNum(ov.creator_count||d.creator_count||fb.creator_count)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Videos</div><div class="detail-stat-num">${fmtNum(ov.video_count||d.video_count||fb.video_count)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Comissao</div><div class="detail-stat-num" style="color:var(--accent)">${(d.commission_rate||fb.commission_rate) ? (d.commission_rate||fb.commission_rate)+'%' : '-'}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Vendas 7d</div><div class="detail-stat-num">${fmtNum(d.day7_units_sold||fb.day7_units_sold)}</div></div>
       </div>
       ${infoRows([
         ['Loja', d.shop_name],
         ['Categoria', d.category_name],
         ['Lancamento', d.first_seen || d.create_time || d.publish_time],
-        ['Preco Min/Max', d.min_price && d.max_price ? fmtMoney(d.min_price)+' ~ '+fmtMoney(d.max_price) : null],
+        ['Preco Min/Max', d.floor_price && d.price ? fmtMoney(d.floor_price,d.currency)+' ~ '+fmtMoney(d.price,d.currency) : null],
         ['SKUs', d.sku_count],
         ['Pais', d.country || 'BR']
       ])}
@@ -1520,7 +1616,7 @@ async function openProductDetail(id) {
       <div class="detail-list-item" style="cursor:pointer" onclick="closeDetail();openCreatorDetail('${esc(c.uid||c.user_id||'')}')">
         <img src="${esc(c.avatar || c.avatar_url || '')}" onerror="this.style.display='none'" alt="">
         <div style="flex:1"><div style="font-weight:600;font-size:13px">${esc(c.nickname || c.name || '')}</div>
-        <div style="font-size:12px;color:var(--text-secondary)">Vendas: ${fmtNum(c.total_units_sold || c.total_units_sold || c.sales_count || c.volume)} · GMV: ${fmtMoney(c.total_gmv || c.revenue || c.gmv)} · Seguidores: ${fmtNum(c.follower_count||c.followers)}</div></div>
+        <div style="font-size:12px;color:var(--text-secondary)">Vendas: ${fmtNum(c.total_units_sold||c.sales_count)} · GMV: ${fmtGmv(c.total_gmv||c.gmv)} · Seguidores: ${fmtNum(c.follower_count||c.followers)}</div></div>
       </div>
     `).join('')}</div>` : '<div class="empty-state"><p>Sem dados de creators</p></div>';
 
@@ -1528,7 +1624,7 @@ async function openProductDetail(id) {
       <div class="detail-list-item" style="cursor:pointer" onclick="closeDetail();openVideoDetail('${esc(v.video_id||v.id||'')}')">
         <img src="${esc(v.cover || v.cover_url || '')}" onerror="this.style.display='none'" alt="" style="border-radius:var(--radius-sm)">
         <div style="flex:1"><div style="font-weight:600;font-size:13px">${esc(v.title || 'Video')}</div>
-        <div style="font-size:12px;color:var(--text-secondary)">Views: ${fmtNum(v.views || v.play_count)} · Likes: ${fmtNum(v.likes||v.digg_count)} · Vendas: ${fmtNum(v.total_units_sold || v.sales_count || v.volume)} · GMV: ${fmtMoney(v.total_gmv||v.gmv||v.revenue)}</div></div>
+        <div style="font-size:12px;color:var(--text-secondary)">Views: ${fmtNum(v.views || v.play_count)} · Likes: ${fmtNum(v.likes||v.digg_count)} · Vendas: ${fmtNum(v.sales_count || v.volume)} · GMV: ${fmtGmv(v.total_gmv||v.gmv)}</div></div>
       </div>
     `).join('')}</div>` : '<div class="empty-state"><p>Sem videos</p></div>';
 
@@ -1562,6 +1658,7 @@ async function searchCreators() {
     ld.style.display = 'none';
     const items = r.data?.list || r.data || [];
     if (!items.length) { el.innerHTML = '<div class="empty-state"><p>Nenhum creator encontrado</p></div>'; return; }
+    items.forEach(c => { _cache['creator_'+(c.uid||c.user_id||'')] = c; });
     el.innerHTML = items.map(c => `
       <div class="result-card" onclick="openCreatorDetail('${esc(c.uid || c.user_id || c.open_id || '')}')">
         <div class="result-card-header">
@@ -1573,8 +1670,8 @@ async function searchCreators() {
         </div>
         <div class="result-card-stats">
           <div class="result-card-stat"><div class="result-card-stat-label">Seguidores</div><div class="result-card-stat-value">${fmtNum(c.follower_count || c.followers)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">GMV</div><div class="result-card-stat-value green">${fmtMoney(c.total_gmv || c.gmv || c.revenue)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value blue">${fmtNum(c.total_units_sold || c.sales_count || c.volume)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">GMV</div><div class="result-card-stat-value green">${fmtGmv(c.total_gmv||c.gmv)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value blue">${fmtNum(c.sales_count || c.volume)}</div></div>
           <div class="result-card-stat"><div class="result-card-stat-label">Videos</div><div class="result-card-stat-value">${fmtNum(c.video_count || 0)}</div></div>
         </div>
       </div>
@@ -1587,15 +1684,13 @@ async function loadTopCreators() {
   const ld = document.getElementById('creators-loading');
   el.innerHTML = ''; ld.style.display = 'block';
   try {
-    let r = await apiFetch('/api/top-creators?pagesize=10&country=BR');
-    let items = r.data?.list || r.data || [];
-    if (!items.length) {
-      r = await apiFetch('/api/search-creators?keywords=&pagesize=10&country=BR&sort_by=volume_desc');
-      items = r.data?.list || r.data || [];
-    }
+    const r = await apiFetch('/api/top-creators?pagesize=10&country=BR');
     ld.style.display = 'none';
-    if (!items.length) { el.innerHTML = '<div class="empty-state"><p>Nenhum creator encontrado</p></div>'; return; }
-    el.innerHTML = items.map((c,i) => `
+    const items = r.data?.list || r.data || [];
+    if (!items.length) { el.innerHTML = '<div class="empty-state"><p>Nenhum creator no ranking</p></div>'; return; }
+    const filtered = filterBR(items);
+    filtered.forEach(c => { _cache['creator_'+(c.uid||c.user_id||'')] = c; });
+    el.innerHTML = filtered.map((c,i) => `
       <div class="result-card" onclick="openCreatorDetail('${esc(c.uid || c.user_id || '')}')">
         <div class="result-card-header">
           <img class="result-card-img" src="${esc(c.avatar || c.avatar_url || '')}" onerror="this.style.display='none'" alt="">
@@ -1605,10 +1700,10 @@ async function loadTopCreators() {
           </div>
         </div>
         <div class="result-card-stats">
-          <div class="result-card-stat"><div class="result-card-stat-label">Seguidores</div><div class="result-card-stat-value">${fmtNum(c.follower_count || c.followers)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">GMV</div><div class="result-card-stat-value green">${fmtMoney(c.total_gmv || c.gmv || c.revenue)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value blue">${fmtNum(c.total_units_sold || c.sales_count || c.volume)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">Videos</div><div class="result-card-stat-value">${fmtNum(c.video_count || 0)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Seguidores</div><div class="result-card-stat-value">${fmtNum(c.follower_count||c.followers)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">GMV</div><div class="result-card-stat-value green">${fmtGmv(c.total_gmv||c.gmv)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value blue">${fmtNum(c.total_units_sold||c.sales_count)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Videos</div><div class="result-card-stat-value">${fmtNum(c.video_count||0)}</div></div>
         </div>
       </div>
     `).join('');
@@ -1622,7 +1717,9 @@ async function openCreatorDetail(uid) {
   document.getElementById('detail-modal').classList.add('show');
   try {
     const r = await apiFetch('/api/creator-detail/'+encodeURIComponent(uid));
-    const p = r.data?.profile || {};
+    const fb = _cache['creator_'+uid] || {}; // fallback from search listing
+    const rawProfile = r.data?.profile || {};
+    const p = Object.keys(rawProfile).length ? rawProfile : fb;
     const products = r.data?.products?.list || r.data?.products || [];
     const videoAn = r.data?.videoAnalysis?.list || r.data?.videoAnalysis || [];
     const trends = r.data?.trends || {};
@@ -1630,12 +1727,12 @@ async function openCreatorDetail(uid) {
 
     const overviewHtml = `
       <div class="detail-stats-grid">
-        <div class="detail-stat-card"><div class="detail-stat-label">Seguidores</div><div class="detail-stat-num">${fmtNum(p.follower_count || p.followers)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">GMV Total</div><div class="detail-stat-num" style="color:var(--green)">${fmtMoney(p.total_gmv || p.gmv || p.revenue)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Vendas</div><div class="detail-stat-num" style="color:var(--blue)">${fmtNum(p.total_units_sold || p.sales_count || p.volume || p.total_sold)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Seguidores</div><div class="detail-stat-num">${fmtNum(p.follower_count||p.followers||fb.follower_count)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">GMV Total</div><div class="detail-stat-num" style="color:var(--green)">${fmtGmv(p.total_gmv||p.gmv||fb.total_gmv||fb.gmv)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Vendas</div><div class="detail-stat-num" style="color:var(--blue)">${fmtNum(p.total_units_sold||p.sales_count||p.volume||fb.total_units_sold)}</div></div>
         <div class="detail-stat-card"><div class="detail-stat-label">Produtos</div><div class="detail-stat-num">${fmtNum(p.product_count)}</div></div>
         <div class="detail-stat-card"><div class="detail-stat-label">Videos</div><div class="detail-stat-num">${fmtNum(p.video_count)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Preco Medio</div><div class="detail-stat-num">${fmtMoney(p.avg_price)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Preco Medio</div><div class="detail-stat-num">${fmtMoney(p.avg_price, p.currency)}</div></div>
         <div class="detail-stat-card"><div class="detail-stat-label">Likes</div><div class="detail-stat-num">${fmtNum(p.likes || p.digg_count || p.total_likes)}</div></div>
         <div class="detail-stat-card"><div class="detail-stat-label">Eng. Rate</div><div class="detail-stat-num" style="color:var(--accent)">${p.engagement_rate ? p.engagement_rate+'%' : (p.er ? p.er+'%' : '-')}</div></div>
       </div>
@@ -1668,7 +1765,7 @@ async function openCreatorDetail(uid) {
       <div class="detail-list-item" style="cursor:pointer" onclick="closeDetail();openProductDetail('${esc(pr.product_id||pr.id||'')}')">
         <img src="${esc(pr.image_url || pr.cover || '')}" onerror="this.style.display='none'" alt="">
         <div style="flex:1"><div style="font-weight:600;font-size:13px">${esc(pr.title || pr.product_name || '')}</div>
-        <div style="font-size:12px;color:var(--text-secondary)">Vendas: ${fmtNum(pr.sales_count || pr.volume)} · ${fmtMoney(pr.price)} · Comissao: ${pr.commission_rate||'-'}%</div></div>
+        <div style="font-size:12px;color:var(--text-secondary)">Vendas: ${fmtNum(pr.total_units_sold||pr.sales_count)} · ${fmtMoney(pr.price, pr.currency)} · Comissao: ${pr.commission_rate||'-'}%</div></div>
       </div>
     `).join('')}</div>` : '<div class="empty-state"><p>Sem produtos</p></div>';
 
@@ -1676,7 +1773,7 @@ async function openCreatorDetail(uid) {
       <div class="detail-list-item" style="cursor:pointer" onclick="closeDetail();openVideoDetail('${esc(v.video_id||v.id||'')}')">
         <img src="${esc(v.cover || v.cover_url || '')}" onerror="this.style.display='none'" alt="" style="border-radius:var(--radius-sm)">
         <div style="flex:1"><div style="font-weight:600;font-size:13px">${esc(v.title || 'Video')}</div>
-        <div style="font-size:12px;color:var(--text-secondary)">Views: ${fmtNum(v.views||v.play_count)} · Likes: ${fmtNum(v.likes||v.digg_count)} · Vendas: ${fmtNum(v.total_units_sold||v.sales_count||v.volume)} · GMV: ${fmtMoney(v.total_gmv||v.total_gmv||v.gmv||v.revenue)}</div></div>
+        <div style="font-size:12px;color:var(--text-secondary)">Views: ${fmtNum(v.views||v.play_count)} · Likes: ${fmtNum(v.likes||v.digg_count)} · Vendas: ${fmtNum(v.sales_count||v.volume)} · GMV: ${fmtGmv(v.total_gmv||v.gmv)}</div></div>
       </div>
     `).join('')}</div>` : '<div class="empty-state"><p>Sem videos</p></div>';
 
@@ -1721,8 +1818,8 @@ async function searchShops() {
         </div>
         <div class="result-card-stats">
           <div class="result-card-stat"><div class="result-card-stat-label">Produtos</div><div class="result-card-stat-value">${fmtNum(s.product_count || s.products)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">GMV</div><div class="result-card-stat-value green">${fmtMoney(s.total_gmv || s.gmv || s.revenue)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value blue">${fmtNum(s.total_units_sold || s.sales_count || s.volume)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">GMV</div><div class="result-card-stat-value green">${fmtGmv(s.total_gmv||s.gmv)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value blue">${fmtNum(s.sales_count || s.volume)}</div></div>
           <div class="result-card-stat"><div class="result-card-stat-label">Avaliacao</div><div class="result-card-stat-value yellow">${s.rating || s.star || '-'} ★</div></div>
         </div>
       </div>
@@ -1735,28 +1832,25 @@ async function loadTopShops() {
   const ld = document.getElementById('shops-loading');
   el.innerHTML = ''; ld.style.display = 'block';
   try {
-    let r = await apiFetch('/api/top-shops?pagesize=10&country=BR');
-    let items = r.data?.list || r.data || [];
-    if (!items.length) {
-      r = await apiFetch('/api/search-shops?keywords=&pagesize=10&country=BR&sort_by=volume_desc');
-      items = r.data?.list || r.data || [];
-    }
+    const r = await apiFetch('/api/top-shops?pagesize=10&country=BR');
     ld.style.display = 'none';
-    if (!items.length) { el.innerHTML = '<div class="empty-state"><p>Nenhuma loja encontrada</p></div>'; return; }
+    const items = filterBR(r.data?.list || r.data || []);
+    if (!items.length) { el.innerHTML = '<div class="empty-state"><p>Nenhuma loja no ranking</p></div>'; return; }
+    items.forEach(s => { _cache['shop_'+(s.shop_id||s.id||'')] = s; });
     el.innerHTML = items.map((s,i) => `
       <div class="result-card" onclick="openShopDetail('${esc(s.shop_id || s.id || '')}')">
         <div class="result-card-header">
           <img class="result-card-img" src="${esc(s.logo || s.avatar || '')}" onerror="this.style.display='none'" alt="">
           <div>
             <div class="result-card-name"><span style="color:var(--accent);font-weight:800">#${i+1}</span> ${esc(s.shop_name || s.name || 'Loja')}</div>
-            <div class="result-card-sub">${esc(s.category_name || s.country || '')}</div>
+            <div class="result-card-sub">${esc(s.region || s.country || 'BR')}</div>
           </div>
         </div>
         <div class="result-card-stats">
           <div class="result-card-stat"><div class="result-card-stat-label">Produtos</div><div class="result-card-stat-value">${fmtNum(s.product_count)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">GMV</div><div class="result-card-stat-value green">${fmtMoney(s.total_gmv || s.gmv || s.revenue)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value blue">${fmtNum(s.total_units_sold || s.sales_count || s.volume)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">Avaliacao</div><div class="result-card-stat-value yellow">${s.rating || s.star || '-'} ★</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">GMV</div><div class="result-card-stat-value green">${fmtGmv(s.total_gmv||s.gmv)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value blue">${fmtNum(s.total_units_sold||s.sales_count)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Avaliacao</div><div class="result-card-stat-value yellow">${s.product_rating||s.rating||'-'} ★</div></div>
         </div>
       </div>
     `).join('');
@@ -1770,7 +1864,8 @@ async function openShopDetail(id) {
   document.getElementById('detail-modal').classList.add('show');
   try {
     const r = await apiFetch('/api/shop-detail/'+encodeURIComponent(id));
-    const info = r.data?.info || {};
+    const fb = _cache['shop_'+id] || {};
+    const info = Object.keys(r.data?.info||{}).length ? r.data.info : fb;
     const products = r.data?.products?.list || r.data?.products || [];
     const sales = r.data?.sales || {};
     const creators = r.data?.creators?.list || r.data?.creators || [];
@@ -1783,11 +1878,11 @@ async function openShopDetail(id) {
     const overviewHtml = `
       <div class="detail-stats-grid">
         <div class="detail-stat-card"><div class="detail-stat-label">Produtos</div><div class="detail-stat-num">${fmtNum(info.product_count)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">GMV Total</div><div class="detail-stat-num" style="color:var(--green)">${fmtMoney(info.gmv || sales.total_gmv || sales.gmv)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">GMV Total</div><div class="detail-stat-num" style="color:var(--green)">${fmtGmv(info.total_gmv||sales.total_gmv||info.gmv||fb.total_gmv)}</div></div>
         <div class="detail-stat-card"><div class="detail-stat-label">Vendas</div><div class="detail-stat-num" style="color:var(--blue)">${fmtNum(info.sales_count || sales.total_sales || sales.volume)}</div></div>
         <div class="detail-stat-card"><div class="detail-stat-label">Avaliacao</div><div class="detail-stat-num" style="color:var(--yellow)">${info.rating || info.star || '-'} ★</div></div>
         <div class="detail-stat-card"><div class="detail-stat-label">Creators</div><div class="detail-stat-num">${fmtNum(info.creator_count)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Preco Medio</div><div class="detail-stat-num">${fmtMoney(info.avg_price)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Preco Medio</div><div class="detail-stat-num">${fmtMoney(info.avg_price, info.currency)}</div></div>
         <div class="detail-stat-card"><div class="detail-stat-label">Videos</div><div class="detail-stat-num">${fmtNum(info.video_count)}</div></div>
         <div class="detail-stat-card"><div class="detail-stat-label">Lives</div><div class="detail-stat-num">${fmtNum(info.live_count)}</div></div>
       </div>
@@ -1801,9 +1896,9 @@ async function openShopDetail(id) {
 
     const salesHtml = `
       <div class="detail-stats-grid">
-        <div class="detail-stat-card"><div class="detail-stat-label">GMV Periodo</div><div class="detail-stat-num" style="color:var(--green)">${fmtMoney(sales.gmv || sales.total_gmv)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">GMV Periodo</div><div class="detail-stat-num" style="color:var(--green)">${fmtGmv(sales.gmv||sales.total_gmv)}</div></div>
         <div class="detail-stat-card"><div class="detail-stat-label">Vendas Periodo</div><div class="detail-stat-num" style="color:var(--blue)">${fmtNum(sales.volume || sales.total_sales)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Ticket Medio</div><div class="detail-stat-num">${fmtMoney(sales.avg_price || sales.avg_order_value)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Ticket Medio</div><div class="detail-stat-num">${fmtMoney(sales.avg_price||sales.avg_order_value)}</div></div>
         <div class="detail-stat-card"><div class="detail-stat-label">Crescimento</div><div class="detail-stat-num" style="color:${(sales.growth_rate||0)>=0?'var(--green)':'var(--red)'}">${sales.growth_rate ? sales.growth_rate+'%' : '-'}</div></div>
       </div>
       <div class="detail-section"><h4>Ads vs Organico</h4>${distBar([
@@ -1825,7 +1920,7 @@ async function openShopDetail(id) {
       <div class="detail-list-item" style="cursor:pointer" onclick="closeDetail();openProductDetail('${esc(pr.product_id || pr.id || '')}')">
         <img src="${esc(pr.image_url || pr.cover || '')}" onerror="this.style.display='none'" alt="">
         <div style="flex:1"><div style="font-weight:600;font-size:13px">${esc(pr.title || pr.product_name || '')}</div>
-        <div style="font-size:12px;color:var(--text-secondary)">Vendas: ${fmtNum(pr.sales_count||pr.volume)} · ${fmtMoney(pr.price)} · GMV: ${fmtMoney(pr.gmv||pr.revenue)}</div></div>
+        <div style="font-size:12px;color:var(--text-secondary)">Vendas: ${fmtNum(pr.total_units_sold||pr.sales_count)} · ${fmtMoney(pr.price, pr.currency)} · GMV: ${fmtGmv(pr.total_gmv||pr.gmv)}</div></div>
       </div>
     `).join('')}</div>` : '<div class="empty-state"><p>Sem produtos</p></div>';
 
@@ -1833,7 +1928,7 @@ async function openShopDetail(id) {
       <div class="detail-list-item" style="cursor:pointer" onclick="closeDetail();openCreatorDetail('${esc(c.uid||c.user_id||'')}')">
         <img src="${esc(c.avatar || c.avatar_url || '')}" onerror="this.style.display='none'" alt="">
         <div style="flex:1"><div style="font-weight:600;font-size:13px">${esc(c.nickname || c.name || '')}</div>
-        <div style="font-size:12px;color:var(--text-secondary)">Seguidores: ${fmtNum(c.follower_count||c.followers)} · Vendas: ${fmtNum(c.total_units_sold||c.sales_count||c.volume)} · GMV: ${fmtMoney(c.total_gmv||c.gmv||c.revenue)}</div></div>
+        <div style="font-size:12px;color:var(--text-secondary)">Seguidores: ${fmtNum(c.follower_count||c.followers)} · Vendas: ${fmtNum(c.total_units_sold||c.sales_count)} · GMV: ${fmtGmv(c.total_gmv||c.gmv)}</div></div>
       </div>
     `).join('')}</div>` : '<div class="empty-state"><p>Sem creators</p></div>';
 
@@ -1870,20 +1965,21 @@ async function searchProducts() {
     ld.style.display = 'none';
     const items = r.data?.list || r.data || [];
     if (!items.length) { el.innerHTML = '<div class="empty-state"><p>Nenhum produto encontrado</p></div>'; return; }
+    items.forEach(p => { _cache['product_'+(p.product_id||p.id||'')] = p; });
     el.innerHTML = items.map(p => `
       <div class="result-card" onclick="openProductDetail('${esc(p.product_id || p.id || '')}')">
         <div class="result-card-header">
-          <img class="result-card-img result-card-img-square" src="${esc(p.image_url || p.cover || '')}" onerror="this.style.display='none'" alt="">
+          <img class="result-card-img result-card-img-square" src="${esc(p.cover||p.image_url||'')}" onerror="this.style.display='none'" alt="">
           <div>
             <div class="result-card-name">${esc(p.title || p.product_name || 'Produto')}</div>
-            <div class="result-card-sub">${esc(p.shop_name || '')} · ${esc(p.category_name || '')}</div>
+            <div class="result-card-sub">${esc((p.shop||{}).shop_name||p.category||'')}</div>
           </div>
         </div>
         <div class="result-card-stats">
-          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value green">${fmtNum(p.total_units_sold || p.sales_count || p.volume)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">Faturamento</div><div class="result-card-stat-value blue">${fmtMoney(p.total_gmv || p.revenue || p.gmv)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">Preco</div><div class="result-card-stat-value">${fmtMoney(p.price || p.floor_price || p.current_price)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">Creators</div><div class="result-card-stat-value yellow">${fmtNum(p.creator_count || 0)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value green">${fmtNum(p.total_units_sold||p.day7_units_sold||p.sales_count)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Faturamento</div><div class="result-card-stat-value blue">${fmtGmv(p.total_gmv||p.day7_gmv)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Preco</div><div class="result-card-stat-value">${fmtMoney(p.price||p.floor_price, p.currency)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Creators</div><div class="result-card-stat-value yellow">${fmtNum(p.creator_count||0)}</div></div>
         </div>
       </div>
     `).join('');
@@ -1917,7 +2013,7 @@ async function searchVideos() {
         <div class="result-card-stats">
           <div class="result-card-stat"><div class="result-card-stat-label">Views</div><div class="result-card-stat-value">${fmtNum(v.views || v.play_count)}</div></div>
           <div class="result-card-stat"><div class="result-card-stat-label">Likes</div><div class="result-card-stat-value green">${fmtNum(v.likes || v.digg_count)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value blue">${fmtNum(v.total_units_sold || v.sales_count || v.volume)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value blue">${fmtNum(v.sales_count || v.volume)}</div></div>
           <div class="result-card-stat"><div class="result-card-stat-label">GMV</div><div class="result-card-stat-value yellow">${fmtMoney(v.gmv || v.revenue)}</div></div>
         </div>
       </div>
@@ -1945,7 +2041,7 @@ async function openVideoDetail(id) {
         <div class="detail-stat-card"><div class="detail-stat-label">Comentarios</div><div class="detail-stat-num">${fmtNum(d.comments || d.comment_count)}</div></div>
         <div class="detail-stat-card"><div class="detail-stat-label">Shares</div><div class="detail-stat-num">${fmtNum(d.shares || d.share_count)}</div></div>
         <div class="detail-stat-card"><div class="detail-stat-label">Vendas</div><div class="detail-stat-num" style="color:var(--blue)">${fmtNum(d.sales_count || d.volume)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">GMV</div><div class="detail-stat-num" style="color:var(--yellow)">${fmtMoney(d.gmv || d.revenue)}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">GMV</div><div class="detail-stat-num" style="color:var(--yellow)">${fmtGmv(d.total_gmv||d.gmv)}</div></div>
         <div class="detail-stat-card"><div class="detail-stat-label">Engagement</div><div class="detail-stat-num">${engRate}</div></div>
         <div class="detail-stat-card"><div class="detail-stat-label">Saves</div><div class="detail-stat-num">${fmtNum(d.collect_count || d.saves)}</div></div>
       </div>
@@ -1955,7 +2051,7 @@ async function openVideoDetail(id) {
         ['Duracao', d.duration ? d.duration+'s' : null],
         ['Hashtags', (d.hashtags||[]).map(h=>'#'+h).join(' ') || null],
         ['Produto', d.product_name || d.product_title],
-        ['Preco Produto', d.product_price ? fmtMoney(d.product_price) : null],
+        ['Preco Produto', d.product_price ? fmtMoney(d.product_price, d.currency) : null],
         ['Vendas Produto', d.product_sales ? fmtNum(d.product_sales) : null],
         ['Comissao', d.commission_rate ? d.commission_rate+'%' : null],
         ['Tipo', d.is_ad ? 'Anuncio (Ads)' : 'Organico']
@@ -2044,8 +2140,8 @@ async function loadMarketTrends() {
         </div>
         <div class="result-card-stats">
           <div class="result-card-stat"><div class="result-card-stat-label">Produtos</div><div class="result-card-stat-value">${fmtNum(c.product_count)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">GMV</div><div class="result-card-stat-value green">${fmtMoney(c.total_gmv || c.gmv || c.revenue)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value blue">${fmtNum(c.total_units_sold || c.sales_count || c.volume)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">GMV</div><div class="result-card-stat-value green">${fmtGmv(c.total_gmv||c.gmv)}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Vendas</div><div class="result-card-stat-value blue">${fmtNum(c.sales_count || c.volume)}</div></div>
           <div class="result-card-stat"><div class="result-card-stat-label">Creators</div><div class="result-card-stat-value yellow">${fmtNum(c.creator_count)}</div></div>
         </div>
       </div>
