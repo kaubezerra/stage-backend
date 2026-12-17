@@ -1414,24 +1414,20 @@ function fmtNum(n) {
 function fmtMoney(n, currency) {
   if (n == null || n === '' || n === undefined) return '-';
   let v = Number(n);
-  if (isNaN(v)) return '-';
-  // FastMoss returns prices in centavos (minor units)
-  if (v > 0) v = v / 100;
+  if (isNaN(v) || v === 0) return '-';
   const prefix = (currency === 'BRL' || !currency) ? 'R$ ' : (currency + ' ');
   return prefix + v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 }
 function fmtGmv(n) {
   if (n == null || n === '' || n === undefined) return '-';
   let v = Number(n);
-  if (isNaN(v)) return '-';
-  if (v > 0) v = v / 100;
+  if (isNaN(v) || v === 0) return '-';
   return 'R$ ' + v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 }
 // Filter array to only BR region items
 function filterBR(items) {
   if (!items || !items.length) return items;
-  const br = items.filter(i => !i.region || i.region === 'BR' || i.region === 'br');
-  return br.length ? br : items; // fallback to all if none match
+  return items.filter(i => i.region === 'BR' || i.region === 'br');
 }
 // Cache for search results to use as detail fallback
 const _cache = {};
@@ -1457,14 +1453,14 @@ async function loadDashboard() {
           <img class="result-card-img result-card-img-square" src="${esc(p.cover||'')}" onerror="this.style.display='none'" alt="">
           <div>
             <div class="result-card-name"><span style="color:var(--accent);font-weight:800">#${i+1}</span> ${esc(p.title||'Produto')}</div>
-            <div class="result-card-sub">${esc((p.shop||{}).shop_name||p.category||'')}</div>
+            <div class="result-card-sub">${esc((p.shop||{}).shop_name||(typeof p.category==='object'?(p.category?.name||''):p.category)||'')}</div>
           </div>
         </div>
         <div class="result-card-stats">
           <div class="result-card-stat"><div class="result-card-stat-label">Vendas 7d</div><div class="result-card-stat-value green">${fmtNum(p.day7_units_sold||p.total_units_sold)}</div></div>
           <div class="result-card-stat"><div class="result-card-stat-label">GMV 7d</div><div class="result-card-stat-value blue">${fmtGmv(p.day7_gmv||p.total_gmv)}</div></div>
           <div class="result-card-stat"><div class="result-card-stat-label">Preco</div><div class="result-card-stat-value">${fmtMoney(p.price, p.currency)}</div></div>
-          <div class="result-card-stat"><div class="result-card-stat-label">Comissao</div><div class="result-card-stat-value yellow">${p.commission_rate ? p.commission_rate+'%' : '-'}</div></div>
+          <div class="result-card-stat"><div class="result-card-stat-label">Comissao</div><div class="result-card-stat-value yellow">${p.commission_rate ? (String(p.commission_rate).replace('%','')+'%') : '-'}</div></div>
         </div>
       </div>
     `).join(''); }
@@ -1619,7 +1615,7 @@ async function openProductDetail(id) {
         <div class="detail-stat-card"><div class="detail-stat-label">Avaliacao</div><div class="detail-stat-num" style="color:var(--yellow)">${d.product_rating||d.rating||fb.product_rating||'-'} ★</div></div>
         <div class="detail-stat-card"><div class="detail-stat-label">Creators</div><div class="detail-stat-num">${fmtNum(ov.creator_count||d.creator_count||fb.creator_count)}</div></div>
         <div class="detail-stat-card"><div class="detail-stat-label">Videos</div><div class="detail-stat-num">${fmtNum(ov.video_count||d.video_count||fb.video_count)}</div></div>
-        <div class="detail-stat-card"><div class="detail-stat-label">Comissao</div><div class="detail-stat-num" style="color:var(--accent)">${(d.commission_rate||fb.commission_rate) ? (d.commission_rate||fb.commission_rate)+'%' : '-'}</div></div>
+        <div class="detail-stat-card"><div class="detail-stat-label">Comissao</div><div class="detail-stat-num" style="color:var(--accent)">${(d.commission_rate||fb.commission_rate) ? (String(d.commission_rate||fb.commission_rate).replace('%','')+'%') : '-'}</div></div>
         <div class="detail-stat-card"><div class="detail-stat-label">Vendas 7d</div><div class="detail-stat-num">${fmtNum(d.day7_units_sold||fb.day7_units_sold)}</div></div>
       </div>
       ${infoRows([
@@ -1669,7 +1665,7 @@ async function openProductDetail(id) {
         <img class="detail-avatar" style="border-radius:var(--radius-sm)" src="${esc(d.image_url || d.cover || '')}" onerror="this.style.display='none'" alt="">
         <div>
           <div class="detail-title">${esc(d.title || d.product_name || 'Produto')}</div>
-          <div class="detail-subtitle">${esc(d.shop_name || '')} · ${esc(d.category_name || '')}${d.commission_rate ? ` · Comissao: ${d.commission_rate}%` : ''}</div>
+          <div class="detail-subtitle">${esc(d.shop_name || '')} · ${esc(d.category_name || '')}${d.commission_rate ? ` · Comissao: ${d.commission_rate ? String(d.commission_rate).replace('%','')+'%' : '-'}` : ''}</div>
         </div>
       </div>
       ${tabSystem([
@@ -1801,7 +1797,7 @@ async function openCreatorDetail(uid) {
       <div class="detail-list-item" style="cursor:pointer" onclick="closeDetail();openProductDetail('${esc(pr.product_id||pr.id||'')}')">
         <img src="${esc(pr.image_url || pr.cover || '')}" onerror="this.style.display='none'" alt="">
         <div style="flex:1"><div style="font-weight:600;font-size:13px">${esc(pr.title || pr.product_name || '')}</div>
-        <div style="font-size:12px;color:var(--text-secondary)">Vendas: ${fmtNum(pr.total_units_sold||pr.sales_count)} · ${fmtMoney(pr.price, pr.currency)} · Comissao: ${pr.commission_rate||'-'}%</div></div>
+        <div style="font-size:12px;color:var(--text-secondary)">Vendas: ${fmtNum(pr.total_units_sold||pr.sales_count)} · ${fmtMoney(pr.price, pr.currency)} · Comissao: ${pr.commission_rate ? String(pr.commission_rate).replace('%','')+'%' : '-'}</div></div>
       </div>
     `).join('')}</div>` : '<div class="empty-state"><p>Sem produtos</p></div>';
 
@@ -2008,7 +2004,7 @@ async function searchProducts() {
           <img class="result-card-img result-card-img-square" src="${esc(p.cover||p.image_url||'')}" onerror="this.style.display='none'" alt="">
           <div>
             <div class="result-card-name">${esc(p.title || p.product_name || 'Produto')}</div>
-            <div class="result-card-sub">${esc((p.shop||{}).shop_name||p.category||'')}</div>
+            <div class="result-card-sub">${esc((p.shop||{}).shop_name||(typeof p.category==='object'?(p.category?.name||''):p.category)||'')}</div>
           </div>
         </div>
         <div class="result-card-stats">
@@ -2089,7 +2085,7 @@ async function openVideoDetail(id) {
         ['Produto', d.product_name || d.product_title],
         ['Preco Produto', d.product_price ? fmtMoney(d.product_price, d.currency) : null],
         ['Vendas Produto', d.product_sales ? fmtNum(d.product_sales) : null],
-        ['Comissao', d.commission_rate ? d.commission_rate+'%' : null],
+        ['Comissao', d.commission_rate ? (String(d.commission_rate).replace('%','')+'%') : null],
         ['Tipo', d.is_ad ? 'Anuncio (Ads)' : 'Organico']
       ])}
     `;
